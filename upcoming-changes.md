@@ -6,17 +6,19 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- Nothing planned. Phases 1-17 are done.
+- **Phase 18: Bug fixes** - `L` shortcut in form fields, stale sandbox `absorb` after rewind/edit, live-updating particle inspector.
 
 **Then**
 
-- (empty)
+- **Phase 19: Performance and docs hygiene** - `PhotonTrail` buffer reuse and idle skip, faster `hydrogenRadii`, README/CLAUDE.md/version alignment.
+- **Phase 20: Sandbox property editing and viewport ergonomics** - edit particle properties, timeline event markers and compression shading, scale bar, camera reset, label button, playback shortcuts.
+- **Phase 21: True orbital visuals, radial nodes, and `d` orbitals** - real `|ψ_{nlm}|²` clouds, radial nodes, `m = ±1` rings (8.7), `d` orbitals and `2p → 3d` transitions (8.8).
+- **Phase 22: Energy-level diagram and new teaching scenarios** - synced Grotrian diagram, Z-scaled `He⁺` levels, validated Compton `scatter` event, Balmer-alpha and stimulated emission scenarios.
+- **Phase 23: Repeatable end-to-end UI tests** - committed E2E test suite for Electron and browser flows.
 
 **Later**
 
 - 7.4 TypeScript 7: blocked until typescript-eslint supports it.
-- 8.7 p orbitals with m = ±1 drawn as rings (latent: nothing creates m ≠ 0 yet).
-- 8.8 Absorption from 2p offering 2p → 3d (needs d orbitals).
 - Turn GitHub Actions back on when the user says so (disabled 2026-11-04, out of minutes; see `CLAUDE.local.md`).
 
 ---
@@ -284,6 +286,65 @@ Review requested 2026-11-04 ("Check the project for any scientific inaccuracies"
 - [x] **17.4 Smaller wording**: the ionization fast-forward travels 500,000 fm "until well outside the picture" (the frame shows about 275,000 fm); Pauli label says electrons in one atom; "four lines, all in the Balmer series".
 - [x] **17.5 Constants comment**: deuteron charge radius 2.128 fm (CODATA 2022: 2.12778 fm), was 2.14.
 - [x] **17.6 README**: intro lists hydrogen ionization; the wishlist no longer calls 100 particles the most an atom has (uranium-238 has 330, the heaviest over 400).
+
+---
+
+## Phases 18-23: Review improvements (2026-12-21)
+
+Planned 2026-12-21 from the project review. Bug fixes first, then performance/docs hygiene, sandbox and viewport ergonomics, orbital visuals, educational material, and repeatable E2E tests. Open decisions in Phases 19-23 will be confirmed with the user before building each phase.
+
+### Phase 18: Bug fixes
+
+- [ ] **18.1 Ignore `L` shortcut while typing in inputs** ([app.ts](src/renderer/app.ts)): match the Delete/Escape `keydown` guard and ignore events whose target is `INPUT`, `TEXTAREA` or `SELECT`, so typing `l` in the Save as scenario form does not toggle 3D particle labels.
+- [ ] **18.2 Guard stale sandbox `absorb` events after rewind and edit** ([SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts)): in `processEvent('absorb')`, do nothing if the target electron no longer exists or is no longer bound (matching `ionize`, so the photon does not vanish into empty space). When a sandbox user moves or deletes an atom before a recorded sandbox `absorb` tick, check that the photon still meets the cloud (or invalidate stale recorded sandbox hits on edit) so an atom moved out of the photon's path does not still absorb it.
+- [ ] **18.3 Live-update the selected particle panel** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts)): update the displayed `x`, `y`, `z`, orbital, energy and speed fields of the selected particle inside `InfoPanel.update()` during playback and scrubbing, mutating only the value text nodes instead of rebuilding the panel DOM each frame.
+- [ ] **18.4 Tests**: engine tests for rewinding before an `absorb` then deleting or moving the atom; DOM/UI tests for `L` inside text inputs and live-updated particle coordinates.
+
+### Phase 19: Performance and docs hygiene
+
+- [ ] **19.1 Reuse `PhotonTrail` buffers and skip idle frame updates** ([PhotonTrail.ts](src/renderer/particles/PhotonTrail.ts), [ParticleManager.ts](src/renderer/particles/ParticleManager.ts), [app.ts](src/renderer/app.ts)): pre-allocate a fixed `Float32Array` position buffer updated in place (`needsUpdate = true`) with no per-frame `Vector3` allocations, and skip `ParticleManager.update()` when time and scene state are unchanged while paused.
+- [ ] **19.2 Faster `hydrogenRadii` integration** ([hydrogen.ts](src/renderer/physics/hydrogen.ts)): replace the 200,000-step midpoint loop (1.6 MB `Float64Array` per `(n, l)` pair on first load) with Simpson's rule over a few thousand steps, verified against the existing radial accuracy tests in `physics.test.ts`.
+- [ ] **19.3 Clean up `README.md`, `CLAUDE.md`, and version alignment**:
+  - Trim or move the outdated v0 wishlist, unchecked Scientific Accuracy Checklist, and unused dependency estimates (`mathjs`, `uuid`, `electron-store`) out of [README.md](README.md) so it matches the built app and Status table.
+  - Remove `save/load` from the unbuilt list in [CLAUDE.md](CLAUDE.md) (built in Phase 16).
+  - Align [package.json](package.json) version (`1.0.0`) with the git tag scheme (`v0.x.y-beta` vs `v1.0.0`) before the next release tag.
+- [ ] **Open decision (before building)**: whether to delete the old v0 wishlist from `README.md` or move it to `docs/roadmap.md`, and what version number to use in `package.json`.
+
+### Phase 20: Sandbox property editing and viewport ergonomics
+
+- [ ] **20.1 Edit selected particle properties** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [scenarioSchema.ts](src/shared/scenarioSchema.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts)): allow editing a selected particle's orbital (`n, l, m`), photon energy (including custom eV input in the toolbar and particle panel), spin projection `m_s`, and numeric `x, y, z` coordinates, persisted cleanly so rewind, save and reopen stay deterministic.
+- [ ] **20.2 Timeline event markers and compression shading** ([Timeline.ts](src/renderer/ui/Timeline.ts), [styles.css](src/renderer/styles.css)): draw markers on the timeline scrubber at key event ticks (`absorb`, `emit`, `ionize`, `capture`) with tooltips, and shade fast-forwarded `compressions` spans.
+- [ ] **20.3 Viewport controls and keyboard shortcuts** ([SceneManager.ts](src/renderer/scene/SceneManager.ts), [app.ts](src/renderer/app.ts), [index.html](src/renderer/index.html)): add a dynamic scale bar (fm/pm matching current camera zoom), a camera reset button (`R`), a visible label-toggle button (`L`), `Space` for play/pause, arrow keys to step when not focused on a slider/input, and a compact shortcut hint.
+- [ ] **Open decision (before building)**: whether editing a particle's properties in the sandbox records a timestamped edit event at the current tick (matching `move`/`remove`) or edits the particle's starting state at `t = 0`.
+
+### Phase 21: True orbital visuals, radial nodes, and `d` orbitals
+
+Absorbs earlier Later items 8.7 (`m = ±1` rings) and 8.8 (`2p → 3d` transitions).
+
+- [ ] **21.1 Real `|ψ_{nlm}(r, θ, φ)|²` cloud rendering** ([OrbitalMesh.ts](src/renderer/particles/OrbitalMesh.ts), [hydrogen.ts](src/renderer/physics/hydrogen.ts)): replace squashed-sphere `p` lobes with sampled probability clouds or spherical-harmonic isosurfaces/shaders that show radial nodes (`2s`, `3s`, `3p`, `4s`, `4p`), toroidal `m = ±1` `p` orbitals (item 8.7), and `d` orbitals (`3d`, `4d`, `l = 2`).
+- [ ] **21.2 Enable `d` transitions** ([transitions.ts](src/renderer/physics/transitions.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts), [InfoPanel.ts](src/renderer/ui/InfoPanel.ts)): raise `MAX_RENDERED_L` from `1` to `2`, support `2p → 3d` (item 8.8) and `3d → 2p` / `3p → 4d`, and update the general Simplifications text.
+- [ ] **21.3 Tests and visual check**: unit tests for `d`-orbital radii, transitions and validator rules; visual inspection of `1s`, `2s`, `2p (m = 0, ±1)`, `3p`, and `3d` clouds in the running app.
+- [ ] **Open decision (before building)**: visual representation for clouds (Monte Carlo point cloud vs multi-shell isosurface mesh vs volumetric shader) balancing clarity and 60 fps on integrated GPUs.
+
+### Phase 22: Energy-level diagram and new teaching scenarios
+
+- [ ] **22.1 Synchronized energy-level (Grotrian) diagram** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts)): compact 2D SVG diagram of hydrogen levels (`n = 1..4` and ionization continuum) in the description and sandbox panels, highlighting the electron's current level, transitions and the selected photon energy.
+- [ ] **22.2 Z-scaled hydrogen-like transitions and `He⁺` scenario** ([transitions.ts](src/renderer/physics/transitions.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts)): scale single-electron energy levels and ionization thresholds by `Z²` when `effectiveCharge` is set, fix `checkTransition` to respect `effectiveCharge`, and add a `He⁺` scenario comparing binding energy (54.4 eV) and cloud contraction against hydrogen.
+- [ ] **22.3 First-class Compton `scatter` event** ([types.ts](src/shared/types.ts), [scenarioSchema.ts](src/shared/scenarioSchema.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts), [compton-scattering.json](scenarios/compton-scattering.json)): replace raw `remove` + `spawn` with a validated `scatter` event checking relativistic energy and momentum conservation for any angle in both presets and user scenarios.
+- [ ] **22.4 New preset scenarios**:
+  - **Balmer-alpha emission** (`3d → 2p` or `3p → 2s`, 656 nm visible red): ties to the Orion Nebula note in Hydrogen Ionization and illustrates a visible spectral line.
+  - **Stimulated emission**: contrasts with Photon Emission to show an incoming 10.2 eV photon triggering an excited `2p` hydrogen atom to emit a second matching photon in phase/direction.
+- [ ] **22.5 Tests**: every physical number in new scenarios computed and asserted in `scenarios.test.ts`; validator tests for `scatter` and `Z > 1` transitions.
+- [ ] **Open decision (before building)**: whether equations in the science panel stay plain Unicode text or use formatted math (native MathML vs a vetted library).
+
+### Phase 23: Repeatable end-to-end UI tests
+
+- [ ] **23.1 Choose and set up E2E runner** (`npm run test:e2e`):
+  - **Option A (build our own, zero new dependencies)**: commit a small Node CDP script using Node 22/26's built-in `WebSocket` and Electron's `--remote-debugging-port` (matching the scripted runs used in phases 1-17). No extra dependencies or audit surface.
+  - **Option B (`@playwright/test` / `playwright`, vetted 2026-12-21)**: actively maintained by Microsoft (`github.com/microsoft/playwright`), Apache-2.0 license, `1.6x` release line supporting Node 22/24/26, built-in Electron (`_electron.launch`) and browser drivers with auto-waiting assertions; heavier dev dependency and optional browser binaries.
+- [ ] **23.2 Automate core user flows**: scenario gallery and science panels, sandbox placement/select/drag/delete across rewinds, label toggle (`L`), timeline scrubbing/speed/loop, sandbox tutorial steps/skip, and save/open/invalid-file handling (stubbed dialogs in Electron, file picker in browser).
+- [ ] **23.3 CI integration**: run locally on demand; decide whether to include in the tag/manual workflow without burning Actions minutes.
+- [ ] **Open decision (before building)**: Option A (zero-dependency Node CDP runner) vs Option B (`@playwright/test`), and whether to add it to CI.
 
 ## Done
 
