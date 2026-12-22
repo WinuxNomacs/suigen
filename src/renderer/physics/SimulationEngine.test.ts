@@ -622,4 +622,68 @@ describe('SimulationEngine', () => {
       expect(engine.getRealTime().approximate).toBe(false);
     });
   });
+
+  describe('timestamped property edits and timeline markers', () => {
+    it('records orbital and spin edits that rewind undoes and export preserves', () => {
+      const a = setup();
+      a.engine.loadScenario(hydrogen, []);
+      a.engine.seek(20);
+      expect(a.engine.editParticle('e', { orbital: { n: 2, l: 1, m: 0 }, spin: 0.5 })).toBe(true);
+      expect(a.pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+      expect(a.pm.getParticle('e')!.data.spin).toBe(0.5);
+
+      a.engine.seek(10); // before the edit
+      expect(a.pm.getParticle('e')!.data.orbital).toEqual({ n: 1, l: 0, m: 0 });
+      expect(a.pm.getParticle('e')!.data.spin).toBeUndefined();
+
+      a.engine.seek(30); // replay reapplies it
+      expect(a.pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+      expect(a.pm.getParticle('e')!.data.spin).toBe(0.5);
+
+      expect(a.engine.editParticle('e', { spin: null })).toBe(true);
+      expect(a.pm.getParticle('e')!.data.spin).toBeUndefined();
+
+      const json = serializeScenario(buildScenario(a.engine.exportScenarioData(), { name: 'Edited', description: 'Orbital edit' }));
+      const parsed = parseScenarioText(json);
+      expect(parsed).toMatchObject({ ok: true });
+      if (!('scenario' in parsed)) return;
+
+      const b = setup();
+      b.engine.loadScenario(parsed.scenario.particles, parsed.scenario.events, parsed.scenario.compressions, parsed.scenario.extent);
+      b.engine.seek(35);
+      expect(b.pm.snapshot()).toBe(a.pm.snapshot());
+    });
+
+    it('editing a photon energy updates its interaction on arrival and rejects invalid edits', () => {
+      const { pm, engine } = setup();
+      engine.loadScenario(hydrogen, []);
+      engine.addUserParticle('photon', { x: -600000, y: 0, z: 0 }, { direction: { x: 1, y: 0, z: 0 }, energy: 5 });
+      const photonId = pm.getAllParticles().find(p => p.type === 'photon')!.id;
+
+      // Rejects mismatched or out-of-range edits.
+      expect(engine.editParticle('s0', { orbital: { n: 2, l: 1, m: 0 } })).toBe(false);
+      expect(engine.editParticle('e', { energy: 10.2 })).toBe(false);
+      expect(engine.editParticle(photonId, { energy: -1 })).toBe(false);
+      expect(engine.editParticle('e', { orbital: { n: 3, l: 2, m: 0 } })).toBe(false);
+      expect(engine.editParticle('e', { spin: 1 })).toBe(false);
+
+      // Tuning the photon to 10.1987 eV at t = 20 makes it absorb on reaching the 1s cloud.
+      engine.seek(20);
+      expect(engine.editParticle(photonId, { energy: 10.1987 })).toBe(true);
+      engine.seek(150);
+      expect(pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+      expect(pm.getParticle(photonId)).toBeUndefined();
+    });
+
+    it('reports timeline markers and compressions for key interactions', () => {
+      const { engine } = setup();
+      const s = loadPreset('hydrogen-ionization')!;
+      engine.loadScenario(s.particles, s.events, s.compressions, s.extent);
+      const markers = engine.getTimelineMarkers();
+      expect(markers.events).toHaveLength(1);
+      expect(markers.events[0]).toMatchObject({ time: 80, action: 'ionize' });
+      expect(markers.compressions).toHaveLength(1);
+      expect(markers.compressions[0].start).toBe(80);
+    });
+  });
 });

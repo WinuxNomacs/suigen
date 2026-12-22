@@ -76,6 +76,28 @@ export function checkScenarioPhysics(s: Scenario): string[] {
         else if (target.moving) problems.push(`${where}: ${e.targetId} is moving; its path is fixed by its start point and time`);
         break;
       }
+      case 'edit': {
+        const target = e.targetId ? alive.get(e.targetId) : undefined;
+        if (!target) { problems.push(`${where}: no particle ${e.targetId}`); break; }
+        if (e.orbital !== undefined) {
+          if (target.type !== 'electron' || !target.orbital) {
+            problems.push(`${where}: only a bound electron can change orbital`);
+          } else if (e.orbital.n > MAX_RENDERED_N || e.orbital.l > MAX_RENDERED_L) {
+            problems.push(`${where}: orbital ${fmt(e.orbital)} cannot be drawn (s and p up to n = ${MAX_RENDERED_N})`);
+          } else {
+            target.orbital = e.orbital;
+          }
+        }
+        if (e.energy !== undefined) {
+          if (target.type !== 'photon') problems.push(`${where}: only a photon's energy can be edited`);
+          else target.energy = e.energy;
+        }
+        if (e.spin !== undefined && e.spin !== null) {
+          const allowed = target.type === 'photon' ? [1, -1] : [0.5, -0.5];
+          if (!allowed.includes(e.spin)) problems.push(`${where}: a ${target.type}'s spin projection must be ${allowed.join(' or ')}`);
+        }
+        break;
+      }
       case 'absorb': {
         const photon = e.photonId ? alive.get(e.photonId) : undefined;
         const electron = e.electronId ? alive.get(e.electronId) : undefined;

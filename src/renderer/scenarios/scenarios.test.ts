@@ -71,6 +71,24 @@ describe('scenario validation catches mistakes', () => {
     expect(problemsOf(s)).toEqual([]);
   });
 
+  it('validates edit events (orbital, photon energy, spin)', () => {
+    const ok = clone(RAW_PRESETS['hydrogen-ground-state']) as { events: Array<Record<string, unknown>> };
+    ok.events.push({ time: 5, action: 'edit', targetId: 's1', orbital: { n: 2, l: 1, m: 0 }, spin: 0.5 });
+    ok.events.push({ time: 10, action: 'edit', targetId: 's1', spin: null });
+    expect(problemsOf(ok)).toEqual([]);
+
+    const bad = clone(RAW_PRESETS['hydrogen-ground-state']) as { events: Array<Record<string, unknown>> };
+    bad.events.push({ time: 5, action: 'edit', targetId: 's0', orbital: { n: 2, l: 1, m: 0 } });
+    bad.events.push({ time: 6, action: 'edit', targetId: 's1', energy: 10.2 });
+    bad.events.push({ time: 7, action: 'edit', targetId: 's1', spin: 1 });
+    bad.events.push({ time: 8, action: 'edit', targetId: 'ghost', spin: 0.5 });
+    const textProblems = problemsOf(bad).join('\n');
+    expect(textProblems).toMatch(/only a bound electron can change orbital/);
+    expect(textProblems).toMatch(/only a photon's energy can be edited/);
+    expect(textProblems).toMatch(/spin projection must be 0.5 or -0.5/);
+    expect(textProblems).toMatch(/no particle ghost/);
+  });
+
   it('an impossible spin projection', () => {
     const s = clone(RAW_PRESETS['helium-atom']) as { particles: Array<Record<string, unknown>> };
     s.particles[4].spin = 1;

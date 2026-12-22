@@ -6,11 +6,10 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- **Phase 20: Sandbox property editing and viewport ergonomics** - edit particle properties, timeline event markers and compression shading, scale bar, camera reset, label button, playback shortcuts.
+- **Phase 21: True orbital visuals, radial nodes, and `d` orbitals** - real `|ψ_{nlm}|²` clouds, radial nodes, `m = ±1` rings (8.7), `d` orbitals and `2p → 3d` transitions (8.8).
 
 **Then**
 
-- **Phase 21: True orbital visuals, radial nodes, and `d` orbitals** - real `|ψ_{nlm}|²` clouds, radial nodes, `m = ±1` rings (8.7), `d` orbitals and `2p → 3d` transitions (8.8).
 - **Phase 22: Energy-level diagram and new teaching scenarios** - synced Grotrian diagram, Z-scaled `He⁺` levels, validated Compton `scatter` event, Balmer-alpha and stimulated emission scenarios.
 - **Phase 23: Repeatable end-to-end UI tests** - committed E2E test suite for Electron and browser flows.
 
@@ -309,9 +308,9 @@ Planned 2026-12-21 from the project review. Bug fixes first, then performance/do
 
 ### Phase 20: Sandbox property editing and viewport ergonomics
 
-- [ ] **20.1 Edit selected particle properties** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [scenarioSchema.ts](src/shared/scenarioSchema.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts)): allow editing a selected particle's orbital (`n, l, m`), photon energy (including custom eV input in the toolbar and particle panel), spin projection `m_s`, and numeric `x, y, z` coordinates, persisted cleanly so rewind, save and reopen stay deterministic.
-- [ ] **20.2 Timeline event markers and compression shading** ([Timeline.ts](src/renderer/ui/Timeline.ts), [styles.css](src/renderer/styles.css)): draw markers on the timeline scrubber at key event ticks (`absorb`, `emit`, `ionize`, `capture`) with tooltips, and shade fast-forwarded `compressions` spans.
-- [ ] **20.3 Viewport controls and keyboard shortcuts** ([SceneManager.ts](src/renderer/scene/SceneManager.ts), [app.ts](src/renderer/app.ts), [index.html](src/renderer/index.html)): add a dynamic scale bar (fm/pm matching current camera zoom), a camera reset button (`R`), a visible label-toggle button (`L`), `Space` for play/pause, arrow keys to step when not focused on a slider/input, and a compact shortcut hint.
+- [x] **20.1 Edit selected particle properties** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [Toolbar.ts](src/renderer/ui/Toolbar.ts), [scenarioSchema.ts](src/shared/scenarioSchema.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts)): added timestamped `edit` event (orbital `n, l, m`, photon energy, spin `m_s`), numeric `x, y, z` position editing (moving a nucleon's whole drag group), custom photon energy input in the toolbar, schema snapshot regeneration, and validator + engine tests.
+- [x] **20.2 Timeline event markers and compression shading** ([Timeline.ts](src/renderer/ui/Timeline.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [styles.css](src/renderer/styles.css)): clickable event markers (`absorb`, `emit`, `ionize`, `capture`) with tooltips and shaded `compressions` spans overlaid on the scrubber without changing speed-slider width.
+- [x] **20.3 Viewport controls and keyboard shortcuts** ([SceneManager.ts](src/renderer/scene/SceneManager.ts), [scaleBar.ts](src/renderer/scene/scaleBar.ts), [shortcuts.ts](src/renderer/ui/shortcuts.ts), [app.ts](src/renderer/app.ts)): dynamic scale bar (fm/pm/nm), top-right Labels/Reset view/`?` shortcuts controls, and `Space` (play/pause, skipping focused buttons), `←/→` (step), and `R` (reset camera) shortcuts.
 - **Decision (2026-12-21)**: editing a particle's properties in the sandbox records a timestamped `edit` event at the current tick (rewinding before it undoes the edit, matching `move` and `remove`).
 
 ### Phase 21: True orbital visuals, radial nodes, and `d` orbitals

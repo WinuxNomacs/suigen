@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { SceneManager } from './scene/SceneManager';
+import { computeScaleBar } from './scene/scaleBar';
 import { ParticleManager } from './particles/ParticleManager';
 import { particleIdOf } from './particles/ParticleFactory';
 import { SimulationEngine } from './physics/SimulationEngine';
 import { Toolbar } from './ui/Toolbar';
 import { Timeline } from './ui/Timeline';
 import { InfoPanel } from './ui/InfoPanel';
+import { h } from './ui/dom';
 import { resolveShortcut } from './ui/shortcuts';
 import { ParticleData, ParticleType, Vec3 } from '../shared/types';
 import { TICKS_PER_REAL_SECOND } from '../shared/constants';
@@ -37,6 +39,76 @@ for (const [type, color] of [['proton', '#ff4444'], ['electron', '#4488ff'], ['n
   legend.append(item);
 }
 viewport.appendChild(legend);
+
+// Viewport controls overlay (top-right): labels toggle, reset camera, shortcuts help.
+let labelsVisible = true;
+const btnLabels = h('button', {
+  id: 'btn-labels',
+  class: 'viewport-btn on',
+  type: 'button',
+  title: 'Toggle particle labels (L)',
+  'aria-pressed': 'true',
+}, 'Labels') as HTMLButtonElement;
+const btnResetView = h('button', {
+  id: 'btn-reset-view',
+  class: 'viewport-btn',
+  type: 'button',
+  title: 'Reset camera view (R)',
+}, 'Reset view') as HTMLButtonElement;
+const btnShortcuts = h('button', {
+  id: 'btn-shortcuts',
+  class: 'viewport-btn',
+  type: 'button',
+  title: 'Keyboard shortcuts',
+  'aria-expanded': 'false',
+}, '?') as HTMLButtonElement;
+const shortcutsPopover = h('div', { id: 'shortcuts-popover', class: 'shortcuts-popover' },
+  h('div', { class: 'shortcuts-title' }, 'Shortcuts'),
+  ...[
+    ['Space', 'Play / pause'],
+    ['\u2190 / \u2192', 'Step back / forward'],
+    ['L', 'Toggle labels'],
+    ['R', 'Reset camera view'],
+    ['Del', 'Delete selected'],
+    ['Esc', 'Clear selection'],
+  ].map(([k, desc]) => h('div', { class: 'shortcut-row' }, h('kbd', {}, k), h('span', {}, desc))),
+);
+shortcutsPopover.hidden = true;
+
+function toggleLabels(): void {
+  labelsVisible = !labelsVisible;
+  particleManager.setLabelsVisible(labelsVisible);
+  btnLabels.classList.toggle('on', labelsVisible);
+  btnLabels.setAttribute('aria-pressed', String(labelsVisible));
+}
+
+btnLabels.addEventListener('click', toggleLabels);
+btnResetView.addEventListener('click', () => sceneManager.resetCamera());
+btnShortcuts.addEventListener('click', () => {
+  shortcutsPopover.hidden = !shortcutsPopover.hidden;
+  btnShortcuts.classList.toggle('on', !shortcutsPopover.hidden);
+  btnShortcuts.setAttribute('aria-expanded', String(!shortcutsPopover.hidden));
+});
+
+const viewportControls = h('div', { id: 'viewport-controls' }, btnLabels, btnResetView, btnShortcuts, shortcutsPopover);
+viewport.appendChild(viewportControls);
+
+// Dynamic scale bar (bottom-right of viewport)
+const scaleBarLine = h('div', { class: 'scale-bar-line' });
+const scaleBarLabel = h('span', { class: 'scale-bar-label' });
+const scaleBar = h('div', { id: 'scale-bar', title: 'Scale at the camera orbit target' }, scaleBarLabel, scaleBarLine);
+viewport.appendChild(scaleBar);
+let lastScaleKey = '';
+
+function updateScaleBar(): void {
+  const spec = computeScaleBar(sceneManager.fmPerPixel());
+  if (!spec) return;
+  const key = `${spec.label}|${spec.widthPx}`;
+  if (key === lastScaleKey) return;
+  lastScaleKey = key;
+  scaleBarLabel.textContent = spec.label;
+  scaleBarLine.style.width = `${spec.widthPx}px`;
+}
 
 function nearest(type: ParticleType, pos: Vec3): ParticleData | undefined {
   let best: ParticleData | undefined;
@@ -86,12 +158,34 @@ function setRay(event: MouseEvent): void {
 
 let selectedId: string | null = null;
 
+function moveSelectedTo(id: string, target: Vec3): void {
+  const handle = particleManager.getParticle(id);
+  if (!handle || engine.isMoving(id)) return;
+  const limit = engine.getExtent();
+  const to = new THREE.Vector3(target.x, target.y, target.z);
+  if (to.length() > limit) to.setLength(limit);
+  const from = handle.data.position;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dz = to.z - from.z;
+  const moves = particleManager.getDragGroup(id).map(gid => {
+    const p = particleManager.getParticle(gid)!.data.position;
+    return { id: gid, position: { x: p.x + dx, y: p.y + dy, z: p.z + dz } };
+  });
+  engine.moveParticles(moves);
+}
+
 function select(id: string): void {
   const p = particleManager.getParticle(id);
   if (!p) return;
   selectedId = id;
   particleManager.setSelected(id);
-  infoPanel.showParticle(p.data, deleteSelected);
+  infoPanel.showParticle(p.data, {
+    onDelete: deleteSelected,
+    isMoving: engine.isMoving(id),
+    onMove: pos => moveSelectedTo(id, pos),
+    onEdit: patch => { engine.editParticle(id, patch); },
+  });
 }
 
 function clearSelection(): void {
@@ -112,8 +206,6 @@ infoPanel.setOnLeaveParticle(() => {
   particleManager.setSelected(null);
 });
 
-let labelsVisible = true;
-
 document.addEventListener('keydown', (e) => {
   const action = resolveShortcut(e, selectedId !== null);
   if (action === 'delete') {
@@ -121,9 +213,22 @@ document.addEventListener('keydown', (e) => {
     deleteSelected();
   } else if (action === 'clear-selection') {
     clearSelection();
+    shortcutsPopover.hidden = true;
+    btnShortcuts.classList.remove('on');
+    btnShortcuts.setAttribute('aria-expanded', 'false');
   } else if (action === 'toggle-labels') {
-    labelsVisible = !labelsVisible;
-    particleManager.setLabelsVisible(labelsVisible);
+    toggleLabels();
+  } else if (action === 'reset-view') {
+    sceneManager.resetCamera();
+  } else if (action === 'toggle-play') {
+    e.preventDefault();
+    engine.togglePlay();
+  } else if (action === 'step-back') {
+    e.preventDefault();
+    engine.stepBack();
+  } else if (action === 'step-forward') {
+    e.preventDefault();
+    engine.stepForward();
   }
 });
 
@@ -279,6 +384,7 @@ function animate(): void {
   timeline.update();
   infoPanel.update();
   sceneManager.render();
+  updateScaleBar();
 }
 
 animate();

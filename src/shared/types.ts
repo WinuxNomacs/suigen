@@ -31,7 +31,7 @@ export interface ParticleData {
 
 export interface ScenarioEvent {
   time: number;
-  action: 'spawn' | 'absorb' | 'emit' | 'remove' | 'move' | 'capture' | 'ionize';
+  action: 'spawn' | 'absorb' | 'emit' | 'remove' | 'move' | 'edit' | 'capture' | 'ionize';
   particle?: Partial<ParticleData> & { type: ParticleType };
   photonId?: string;
   electronId?: string;
@@ -42,6 +42,10 @@ export interface ScenarioEvent {
   targetOrbital?: OrbitalState;
   /** New position for a `move` event, in fm. */
   position?: Vec3;
+  /** Updated properties for an `edit` event (null spin clears the projection m_s). */
+  orbital?: OrbitalState;
+  energy?: number;
+  spin?: number | null;
 }
 
 export interface LaymanDescription {

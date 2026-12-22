@@ -53,6 +53,16 @@ body {
   cursor: pointer;
 }
 
+#photon-energy-custom {
+  width: 44px;
+  padding: 2px 3px;
+  border: 1px solid #66aaff;
+  border-radius: 4px;
+  background: #10101e;
+  color: #ffdd44;
+  font-size: 10px;
+}
+
 /* Viewport */
 #viewport {
   grid-row: 1;
@@ -275,6 +285,89 @@ body {
   border-radius: 50%;
 }
 
+/* Viewport overlays: controls (top-right) and scale bar (bottom-right) */
+#viewport-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 5;
+}
+
+.viewport-btn {
+  background: rgba(17, 17, 34, 0.85);
+  border: 1px solid #334;
+  border-radius: 4px;
+  color: #aab;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.viewport-btn:hover { background: #1a2a4e; color: #eee; }
+.viewport-btn.on { border-color: #4488ff; color: #88bbff; }
+
+.shortcuts-popover {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  min-width: 190px;
+  background: rgba(17, 17, 34, 0.96);
+  border: 1px solid #446;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 11px;
+  color: #ccc;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.shortcuts-title {
+  font-weight: 600;
+  color: #88aaff;
+  margin-bottom: 6px;
+}
+.shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+.shortcut-row kbd {
+  background: #1a1a2e;
+  border: 1px solid #445;
+  border-radius: 3px;
+  padding: 0 5px;
+  font-family: monospace;
+  font-size: 10px;
+  color: #eef;
+}
+
+#scale-bar {
+  position: absolute;
+  bottom: 8px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  background: rgba(10, 10, 26, 0.78);
+  padding: 5px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 4;
+}
+.scale-bar-label {
+  font-family: monospace;
+  font-size: 10px;
+  color: #ccd;
+}
+.scale-bar-line {
+  height: 6px;
+  border-bottom: 2px solid #88bbff;
+  border-left: 2px solid #88bbff;
+  border-right: 2px solid #88bbff;
+}
+
 /* Timeline */
 #timeline {
   grid-row: 2;
@@ -305,7 +398,57 @@ body {
 /* The speed slider and readout never change size, so dragging the speed doesn't shake the bar. The
    scrubber and time text share any shortage of space (a long fast-forward label is cut with an ellipsis). */
 #timeline > * { flex-shrink: 0; }
-#timeline > #scrubber { flex: 1 1 auto; min-width: 80px; accent-color: #4488ff; cursor: pointer; }
+#timeline > .scrubber-control {
+  flex: 1 1 auto;
+  min-width: 80px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 28px;
+}
+#scrubber {
+  width: 100%;
+  margin: 0;
+  accent-color: #4488ff;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+}
+.scrubber-markers {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.scrubber-compression {
+  position: absolute;
+  top: 10px;
+  height: 8px;
+  background: rgba(255, 204, 68, 0.25);
+  border-radius: 2px;
+  pointer-events: none;
+}
+#timeline .scrubber-marker {
+  position: absolute;
+  top: 1px;
+  transform: translateX(-50%);
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #0a0a1a;
+  background: #ffdd44;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#timeline .scrubber-marker.marker-absorb { background: #66bbff; }
+#timeline .scrubber-marker.marker-emit { background: #ffdd44; }
+#timeline .scrubber-marker.marker-ionize { background: #ff8855; }
+#timeline .scrubber-marker.marker-capture { background: #99ee77; }
+#timeline .scrubber-marker:hover { transform: translateX(-50%) scale(1.35); background: #fff; }
 /* Speed slider with clickable stop labels underneath, centred under the thumb positions. */
 .speed-control { position: relative; width: 320px; padding-bottom: 12px; }
 #speed { width: 100%; margin: 0; accent-color: #4488ff; cursor: pointer; }
@@ -346,6 +489,61 @@ body {
   cursor: pointer;
 }
 .delete-btn:hover { background: #4a2020; }
+
+/* Particle property editor */
+.particle-editor {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #223;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.editor-heading {
+  font-size: 11px;
+  font-weight: 600;
+  color: #88aaff;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.editor-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.editor-label {
+  font-size: 11px;
+  color: #99a;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.coord-row, .orbital-row, .inline-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.coord-cell, .orbital-row label {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: #889;
+}
+.particle-editor input, .particle-editor select {
+  width: 100%;
+  background: #10101e;
+  border: 1px solid #445;
+  border-radius: 4px;
+  color: #ddd;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+.inline-row input { flex: 1 1 auto; }
+.inline-row .panel-btn { margin: 0; white-space: nowrap; padding: 4px 8px; font-size: 11px; }
+#edit-pos-apply { align-self: flex-start; margin: 2px 0 0; padding: 3px 10px; font-size: 11px; }
 
 /* Simplifications list */
 .simplifications { margin-top: 12px; font-size: 12px; color: #999; }
