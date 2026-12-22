@@ -6,7 +6,9 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- Nothing planned. Phases 1-24 are done.
+- **Phase 25**: Logarithmic Scale Explorer foundation (hand to fermions across 7 crossfaded scale bands)
+- **Phase 26**: Cross-scale reaction chains (`40K` beta decay from hand to quark, and UV sunlight on skin from hand to atom/dipole)
+- **Phase 27**: Interactive energy-probe sandbox (probe energy `E = hc / lambda` matched to resonant scale)
 
 **Then**
 
@@ -350,6 +352,35 @@ Spontaneous atomic emission and unpolarized nuclear gamma emission do not shoot 
 - [x] **24.2 `DipoleWavefront` 3D renderer and `SimulationEngine` support**: build `src/renderer/particles/DipoleWavefront.ts` (vertex-colored translucent 3D shell + subtle concentric wave-crest rings weighted by `sin^2(theta)` for `dipole-pi`, `(1+cos^2(theta))/2` for `dipole-sigma`, uniform for `isotropic`, clickable for selection, expanding at `c` in real time); integrate into `ParticleManager` and `SimulationEngine` (duration, reverse/scrub, departure at `2 * extent`, sandbox `addUserNeutron` isotropic capture gamma).
 - [x] **24.3 Scenarios, UI text, and simplifications**: update `photon-emission.json`, `balmer-alpha.json`, `deuterium-formation.json`, `InfoPanel.ts` (`GENERAL_SIMPLIFICATIONS`, `SANDBOX_SIMPLIFICATIONS`, and particle inspector radius/wavefront readout), and `README.md`.
 - [x] **24.4 Tests and browser verification**: unit tests (`DipoleWavefront.test.ts`, `SimulationEngine.test.ts`, `scenarios.test.ts`), `typecheck`, `lint`, `web:build`, live browser visual check, and Playwright E2E checks.
+
+## Phase 25: Logarithmic Scale Explorer foundation
+
+An interactive logarithmic scale explorer letting students zoom smoothly from a human hand (`10^-1 m`) through cells, molecules, atoms, nuclei, and nucleons/quarks down to the experimental probe limit for fundamental fermions (`<= 10^-18 m`), without WebGL `float32` breakdown.
+
+- **Decisions (2026-12-21)**:
+  - Enter Scale Explorer via a featured card in the Scenario Gallery (alongside Sandbox), returning via the `<- Scenarios` button.
+  - Use pure procedural translucent/wireframe 3D geometry for the macro, cellular, molecular, nuclear, and hadronic bands (matching Suigen's dark scientific aesthetic and reusing `OrbitalMesh` / `DipoleWavefront` at the atomic band).
+  - Phase 26 will build both cross-scale reaction chains: `40K` beta decay (hand -> quark/fermion) first, then UV on skin (hand -> atom/dipole).
+- [ ] **25.1 Logarithmic scale math & band model (`src/renderer/scale/scaleModel.ts` + tests)**: define `s = log10(meters)` from `-1` to `-18`, the 7 scale bands (`hand`, `cell`, `molecule`, `atom`, `nucleus`, `nucleon`, `fermion`), smooth band visibility/crossfade weights and local normalized scale factors (`1` to `1000` units per band), human-readable length/time/probe-energy (`E = hc / lambda`) formatters, and per-band scientific metadata and simplifications.
+- [ ] **25.2 Procedural 3D scale bands (`src/renderer/scale/ScaleBands.ts` + `ScaleExplorer.ts` + tests)**: build clean procedural translucent/wireframe Three.js groups for all 7 bands (stylized hand wireframe/silhouette, eukaryotic cell with membrane/organelles/nucleus/chromatin, hydrated `K+` & DNA base-pair molecular view, real `OrbitalMesh` atom, `40K` / `4He` nucleon cluster, QCD confined proton/neutron with `uud`/`udd` valence quarks and gluon flux tubes, and `< 10^-18 m` point-like Standard Model fermion field-excitation view), mounted in their own Three.js root group and crossfaded cleanly with `s`.
+- [ ] **25.3 Scale Explorer UI & controls**: add the `Scale Explorer` card to `InfoPanel` gallery (with `<- Scenarios` return), logarithmic scale slider with clickable band stops + mouse-wheel zoom override while in Scale Explorer mode, live HUD (length scale `10^n m`, characteristic time scale `10^k s`, de Broglie / photon probe energy `hc / lambda`), and per-band plain-language + Science + Simplifications panel.
+- [ ] **25.4 Tests, docs, and browser verification**: unit tests (`scaleModel.test.ts`, `ScaleBands.test.ts`), update `e2e/web.spec.ts` (gallery card count + Scale Explorer zoom & band navigation), `README.md`, `typecheck`, `lint`, `test`, `web:build`, live browser visual inspection across all 7 bands, and Playwright E2E.
+
+## Phase 26: Cross-scale reaction chains
+
+Synchronized step-through and scrubbable causal chains linking macro bodies directly down to quantum/subatomic interactions, animating each step at its real length and time scale while smoothly zooming between bands.
+
+- [ ] **26.1 Reaction chain runner & UI**: step list, next/prev/play-chain controls, smooth camera/scale tweening across bands, and per-step scientific equations & constants verified by unit tests against CODATA 2022 constants.
+- [ ] **26.2 Chain 1: Potassium-40 (`40K -> 40Ca`) beta-minus decay in a human hand**: Hand (~4,400 Bq natural `40K` in a 70 kg body) -> skin/muscle cell `K+` ion -> hydrated `K+` ion -> `40K` atom/nucleus (`19p, 21n`) -> neutron converts to proton (`Q = 1.311 MeV`) -> quark-level weak decay (`d -> u + W^- -> e^- + anti-nu_e`, virtual `W^-` at `80.4 GeV/c^2`).
+- [ ] **26.3 Chain 2: UV sunlight on skin**: Sunlight on hand -> skin cell nucleus -> UV photon (`~4.5 eV`, `~275 nm` UVB/UVC) interacting with DNA base pair -> atomic electron excitation/ionization and dipole emission (`OrbitalMesh` + `DipoleWavefront`).
+- [ ] **26.4 Verification**: unit tests for all chain energies/rates/steps, `typecheck`, `lint`, `web:build`, live browser visual check of both chains, and Playwright E2E.
+
+## Phase 27: Interactive energy-probe sandbox
+
+Let students choose a probe energy from infrared (`0.1 eV`) through visible, UV, X-ray, MeV gamma, up to GeV deep-inelastic lepton scattering (`lambda = hc / E`), fire it into Scale Explorer, and watch it pass through mismatched scales until interacting at the resonant scale band.
+
+- [ ] **27.1 Energy-to-scale resonance model & probe animation**: compute exact probe wavelength `lambda = hc / E` (photons) or de Broglie wavelength (electrons), map energy ranges to resonant interaction physics (molecular vibration, valence excitation/ionization, Compton/inner-shell X-ray, nuclear photoexcitation, deep-inelastic quark scattering), and animate the probe beam + interaction response at the matching band.
+- [ ] **27.2 Probe UI & verification**: energy preset + custom energy controls inside Scale Explorer, live wavelength/scale indicator, unit tests, browser verification, Playwright E2E, and `README.md` update.
 
 ## Done
 
