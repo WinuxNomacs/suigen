@@ -6,7 +6,7 @@ import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescrip
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['node_modules/', 'out/', 'dist/', '.vite/'] },
+  { ignores: ['node_modules/', 'out/', 'dist/', '.vite/', 'test-results/', 'playwright-report/'] },
   {
     files: ['**/*.ts', '**/*.tsx'],
     extends: [

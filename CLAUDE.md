@@ -11,6 +11,7 @@ Electron + Three.js desktop app that animates events inside a single atom for te
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest (`npm test -- -u` regenerates `src/shared/scenario.schema.json`) |
+| `npm run test:e2e` | Playwright E2E suite (`e2e/web.spec.ts` + `e2e/electron.spec.ts`, local on demand) |
 | `npm run web:build` | Browser build to `out/web` |
 
 Run `typecheck`, `lint` and `test` before every commit. Tests live next to the code (`*.test.ts`); engine tests use `src/test/FakeParticleManager.ts` instead of a Three.js scene.

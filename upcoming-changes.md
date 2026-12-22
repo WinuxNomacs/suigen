@@ -6,7 +6,7 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- **Phase 23: Repeatable end-to-end UI tests** - committed Playwright E2E test suite (`npm run test:e2e`, local on demand) for Electron and browser flows.
+- Nothing planned. Phases 1-23 are done.
 
 **Then**
 
@@ -334,11 +334,9 @@ Absorbs earlier Later items 8.7 (`m = ±1` rings) and 8.8 (`2p → 3d` transitio
 
 ### Phase 23: Repeatable end-to-end UI tests
 
-- [ ] **23.1 Choose and set up E2E runner** (`npm run test:e2e`):
-  - **Option A (build our own, zero new dependencies)**: commit a small Node CDP script using Node 22/26's built-in `WebSocket` and Electron's `--remote-debugging-port` (matching the scripted runs used in phases 1-17). No extra dependencies or audit surface.
-  - **Option B (`@playwright/test` / `playwright`, vetted 2026-12-21)**: actively maintained by Microsoft (`github.com/microsoft/playwright`), Apache-2.0 license, `1.6x` release line supporting Node 22/24/26, built-in Electron (`_electron.launch`) and browser drivers with auto-waiting assertions; heavier dev dependency and optional browser binaries.
-- [ ] **23.2 Automate core user flows**: scenario gallery and science panels, sandbox placement/select/drag/delete across rewinds, label toggle (`L`), timeline scrubbing/speed/loop, sandbox tutorial steps/skip, and save/open/invalid-file handling (stubbed dialogs in Electron, file picker in browser).
-- [ ] **23.3 CI integration**: run locally on demand; decide whether to include in the tag/manual workflow without burning Actions minutes.
+- [x] **23.1 Choose and set up E2E runner** (`npm run test:e2e`, [playwright.config.ts](playwright.config.ts)): installed `@playwright/test` `1.66.1` (pinned exact in `devDependencies`) with `web` (reusing system Edge on Windows, Chromium elsewhere) and `electron` projects; added `src/renderer/public/favicon.svg` to clear the browser `/favicon.ico` 404.
+- [x] **23.2 Automate core user flows** ([e2e/web.spec.ts](e2e/web.spec.ts), [e2e/electron.spec.ts](e2e/electron.spec.ts)): gallery and science panels, energy-level diagram, clickable timeline markers/compression/speed/loop, scale bar and viewport controls, live particle inspector and paused orbital/spin editing, delete and rewind restore, sandbox deuteron tutorial, `L` key inside form inputs, user scenario save/open/invalid rejection, and Electron preload IPC security checks.
+- [x] **23.3 CI integration**: kept `npm run test:e2e` local on demand only (`CLAUDE.md` and `README.md` documented) to preserve GitHub Actions minutes.
 - **Decision (2026-12-21)**: use `@playwright/test` (pinned exact in `devDependencies`, zero impact on packaged app) and run `npm run test:e2e` locally on demand only (saves GitHub Actions minutes).
 
 ## Done
@@ -385,3 +383,4 @@ _Move finished items here with their commit hash._
 - **Phase 20 (20.1-20.3)**: `faee1dd` on branch `feat/phase-20-editing-ergonomics`. Typecheck, lint, 136 tests (8 new across `scaleBar.test.ts`, `shortcuts.test.ts`, `SimulationEngine.test.ts`, `scenarios.test.ts`), updated `scenario.schema.json`, web build. Browser verification against Vite dev server: `#scale-bar` (`100 pm` / `50 pm`), `#viewport-controls` (`#btn-labels`, `#btn-reset-view`, `#btn-shortcuts` + `Escape`), `#scrubber-markers` compression shading and clickable `ionize` marker jumping to tick 80, custom photon energy input toggle, `#particle-editor` orbital (`1s -> 2p`) and spin (`+1/2`) editing, `Space`/`ArrowRight` shortcuts, zero console errors.
 - **Phase 21 (21.1-21.3)**: `2971d5b` on branch `feat/phase-21-orbitals`. Typecheck, lint, 148 tests (12 new across `physics.test.ts` and `OrbitalMesh.test.ts`: `<r>`, `<cos²θ>`, 90% radius, `2s` radial node, `3d`/`4d` closed forms, `2p -> 3d` / `3p -> 4d` / `3d -> 4p` transitions), web build. Browser visual verification at `127.0.0.1:5179`: confirmed `1s`, `2s` (with radial node), `2p (m = 0)` vertical dumbbell, `2p (m = +1)` equatorial toroidal ring, and `3d (m = 0)` vertical lobes + equatorial torus render immediately even while paused at `t = 0` (also fixed `setOrbital()` instant swap for `edit` events and `<select>` value sync), zero console errors.
 - **Phase 22 (22.1-22.5)**: `2b1926a` on branch `feat/phase-22-diagram-scenarios`. Typecheck, lint, 162 tests (14 new across `EnergyDiagram.test.ts` and `scenarios.test.ts`), updated `scenario.schema.json`, web build. Added synchronized SVG `EnergyDiagram`, `Z²`-scaled hydrogen-like transitions, first-class validated Compton `scatter` event, and three new presets (`Helium Ion (He⁺)`, `Balmer-Alpha Emission`, `Stimulated Emission`). Browser verification at `127.0.0.1:5179`: all 10 presets render, `He⁺` Z=2 diagram updates `1s -> 2p` on marker jump, `Balmer-Alpha` shows `3d` cloud + `average 3d lifetime` span + `n=3` active, `Stimulated Emission` yields two parallel 10.2 eV photons, and `Compton Scattering` shows the pink `scatter` marker and clean recoil, zero console errors.
+- **Phase 23 (23.1-23.3)**: `f154c8f` on branch `test/phase-23-e2e-playwright`. Installed `@playwright/test` `1.66.1` (pinned exact in `devDependencies`, local on demand via `npm run test:e2e`), added `playwright.config.ts`, `e2e/web.spec.ts`, `e2e/electron.spec.ts`, and `src/renderer/public/favicon.svg`. Verified `typecheck`, `lint` (0 errors, 0 warnings), 162/162 Vitest tests, `web:build`, and 5/5 Playwright E2E tests (4 web + 1 Electron, 9.1 s total, zero console/page errors).
