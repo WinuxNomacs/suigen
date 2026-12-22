@@ -88,6 +88,7 @@ describe('live particle inspector', () => {
     const prevDoc = (globalThis as { document?: unknown }).document;
     (globalThis as { document?: unknown }).document = {
       createElement: (tag: string) => new FakeElement(tag),
+      createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
       querySelector: () => null,
     };
     try {

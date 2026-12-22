@@ -4,6 +4,7 @@ import { ParticleEdit, SimulationEngine } from '../physics/SimulationEngine';
 import { formatEnergy } from '../particles/ParticleLabels';
 import { SPEED_OF_LIGHT } from '../../shared/constants';
 import { Child, h } from './dom';
+import { EnergyDiagram, diagramStateFromParticles } from './EnergyDiagram';
 import { Tutorial, tutorialSeen } from './Tutorial';
 import {
   MyScenarios, ScenarioText, buildScenario, parseScenarioText, serializeScenario, textOf,
@@ -132,10 +133,13 @@ export class InfoPanel {
   private particleView: ParticleView | null = null;
 
   private tutorial: Tutorial;
+  private energyDiagram = new EnergyDiagram();
+  private getToolbarPhotonEnergy?: () => number;
 
-  constructor(container: HTMLElement, engine: SimulationEngine) {
+  constructor(container: HTMLElement, engine: SimulationEngine, getToolbarPhotonEnergy?: () => number) {
     this.container = container;
     this.engine = engine;
+    this.getToolbarPhotonEnergy = getToolbarPhotonEnergy;
     this.tutorial = new Tutorial(
       () => engine.tutorialFacts(),
       () => this.openPreset('deuterium-formation'),
@@ -147,6 +151,10 @@ export class InfoPanel {
   /** Called every frame. */
   update(): void {
     this.tutorial.update();
+    if (this.mode === 'description') {
+      const fallback = this.inSandbox ? this.getToolbarPhotonEnergy?.() : undefined;
+      this.energyDiagram.update(diagramStateFromParticles(this.engine.getParticles(), fallback));
+    }
   }
 
   private openPreset(key: string): void {
@@ -307,6 +315,7 @@ export class InfoPanel {
       back,
       h('h3', {}, this.sandboxBase ? `Sandbox: editing \u201c${this.sandboxBase.name}\u201d` : 'Sandbox Mode'),
       tutorialArea,
+      this.energyDiagram.element,
       h('p', { class: 'hint' }, 'Select a particle type from the toolbar, then click in the viewport to place it.'),
       h('p', { class: 'hint' }, 'Electrons settle around the nearest proton. Photons fly toward the nearest electron with the energy chosen under the \u03b3 button. Neutrons head for the nearest free proton and bind to it, releasing a gamma ray.'),
       h('p', { class: 'hint' }, 'An electron absorbs a photon only if its energy matches a jump to a higher orbital (10.2 eV takes 1s to 2p). A photon with more than the binding energy (13.6 eV from 1s; try 21.2 eV) frees the electron instead. Otherwise the photon passes straight through.'),
@@ -431,6 +440,7 @@ export class InfoPanel {
       ),
       isUser && h('p', { class: 'hint' }, 'A user-made scenario. It passed the same checks as the built-in ones.'),
       edit,
+      this.energyDiagram.element,
       h('div', { class: 'desc-sections' },
         section("What's happening", sec.whatsHappening, true),
         section('Why it matters', sec.whyItMatters),

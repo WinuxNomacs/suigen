@@ -6,11 +6,11 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- **Phase 22: Energy-level diagram and new teaching scenarios** - synced Grotrian diagram, Z-scaled `He⁺` levels, validated Compton `scatter` event, Balmer-alpha and stimulated emission scenarios.
+- **Phase 23: Repeatable end-to-end UI tests** - committed Playwright E2E test suite (`npm run test:e2e`, local on demand) for Electron and browser flows.
 
 **Then**
 
-- **Phase 23: Repeatable end-to-end UI tests** - committed E2E test suite for Electron and browser flows.
+- (empty)
 
 **Later**
 
@@ -323,14 +323,14 @@ Absorbs earlier Later items 8.7 (`m = ±1` rings) and 8.8 (`2p → 3d` transitio
 
 ### Phase 22: Energy-level diagram and new teaching scenarios
 
-- [ ] **22.1 Synchronized energy-level (Grotrian) diagram** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts)): compact 2D SVG diagram of hydrogen levels (`n = 1..4` and ionization continuum) in the description and sandbox panels, highlighting the electron's current level, transitions and the selected photon energy.
-- [ ] **22.2 Z-scaled hydrogen-like transitions and `He⁺` scenario** ([transitions.ts](src/renderer/physics/transitions.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts)): scale single-electron energy levels and ionization thresholds by `Z²` when `effectiveCharge` is set, fix `checkTransition` to respect `effectiveCharge`, and add a `He⁺` scenario comparing binding energy (54.4 eV) and cloud contraction against hydrogen.
-- [ ] **22.3 First-class Compton `scatter` event** ([types.ts](src/shared/types.ts), [scenarioSchema.ts](src/shared/scenarioSchema.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts), [compton-scattering.json](scenarios/compton-scattering.json)): replace raw `remove` + `spawn` with a validated `scatter` event checking relativistic energy and momentum conservation for any angle in both presets and user scenarios.
-- [ ] **22.4 New preset scenarios**:
-  - **Balmer-alpha emission** (`3d → 2p` or `3p → 2s`, 656 nm visible red): ties to the Orion Nebula note in Hydrogen Ionization and illustrates a visible spectral line.
-  - **Stimulated emission**: contrasts with Photon Emission to show an incoming 10.2 eV photon triggering an excited `2p` hydrogen atom to emit a second matching photon in phase/direction.
-- [ ] **22.5 Tests**: every physical number in new scenarios computed and asserted in `scenarios.test.ts`; validator tests for `scatter` and `Z > 1` transitions.
-- [ ] **Open decision (before building)**: whether equations in the science panel stay plain Unicode text or use formatted math (native MathML vs a vetted library).
+- [x] **22.1 Synchronized energy-level (Grotrian) diagram** ([EnergyDiagram.ts](src/renderer/ui/EnergyDiagram.ts), [EnergyDiagram.test.ts](src/renderer/ui/EnergyDiagram.test.ts), [InfoPanel.ts](src/renderer/ui/InfoPanel.ts)): compact SVG diagram of levels `n = 1..4` and the ionization continuum in the description and sandbox panels, synced live with the active orbital, `Z` charge scaling, ionization state, and photon energy indicator arrow.
+- [x] **22.2 Z-scaled hydrogen-like transitions and `He⁺` scenario** ([transitions.ts](src/renderer/physics/transitions.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [helium-ion.json](scenarios/helium-ion.json)): scaled energy levels and ionization thresholds by `Z²` when `effectiveCharge` is set, updated validator and sandbox absorption/ionization to respect `effectiveCharge`, and added the `Helium Ion (He⁺)` preset (`40.79 eV` He II Lyman-alpha, contracted 70.4 pm / 211.5 pm clouds).
+- [x] **22.3 First-class Compton `scatter` event** ([types.ts](src/shared/types.ts), [scenarioSchema.ts](src/shared/scenarioSchema.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts), [compton-scattering.json](scenarios/compton-scattering.json)): replaced raw `remove` + `spawn` with a validated `scatter` event checking the Compton formula, energy conservation, 3D relativistic momentum conservation, and recoil speed, plus a timeline marker.
+- [x] **22.4 New preset scenarios**:
+  - **Balmer-Alpha Emission** ([balmer-alpha.json](scenarios/balmer-alpha.json)): `3d → 2p` visible red emission (`1.8887 eV`, `656.5 nm`, `A = 6.47 × 10⁷ s⁻¹`, `τ = 15.5 ns`, `3d` 90% radius `836 pm`).
+  - **Stimulated Emission** ([stimulated-emission.json](scenarios/stimulated-emission.json)): `2p → 1s` triggered by an incoming `10.1987 eV` photon, leaving two parallel `10.1987 eV` photons.
+- [x] **22.5 Tests**: all new scenario numbers computed and asserted in [scenarios.test.ts](src/renderer/scenarios/scenarios.test.ts); validator tests for `scatter` and `Z > 1` transitions; unit tests in [EnergyDiagram.test.ts](src/renderer/ui/EnergyDiagram.test.ts).
+- **Decision (2026-12-21)**: kept plain Unicode text for equations in the Science panel (zero new dependencies, strict CSP safe).
 
 ### Phase 23: Repeatable end-to-end UI tests
 

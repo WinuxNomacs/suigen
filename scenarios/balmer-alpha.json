@@ -1,0 +1,74 @@
+{
+  "name": "Balmer-Alpha Emission",
+  "description": "A hydrogen electron drops from 3d to 2p, emitting a 656.5 nm visible red photon (H-alpha)",
+  "layman": {
+    "title": "The Red Glow of Nebulae",
+    "summary": "Watch an excited hydrogen atom drop from a 3d orbital to 2p and emit a photon of visible red light",
+    "sections": {
+      "whatsHappening": "This hydrogen atom starts highly excited in the 3d orbital — a dumbbell along the vertical axis encircled by a ring around its waist. After waiting about 15.5 nanoseconds (fast-forwarded here), the electron spontaneously drops down to the 2p orbital, releasing a photon of visible deep-red light with energy 1.89 eV and wavelength 656.5 nanometers.",
+      "whyItMatters": "Unlike the ultraviolet Lyman-alpha transition (2p → 1s), transitions landing on n = 2 fall in the visible spectrum (the Balmer series). This 656.5 nm H-alpha line gives star-forming regions like the Orion and Carina nebulae their iconic rosy-red glow, and astronomers use H-alpha filters to study solar prominences and distant galaxies.",
+      "whatToWatch": "Notice the 3d orbital's shape at the start: vertical lobes plus an equatorial torus, spanning 836 pm (90% boundary). After the fast-forwarded 15.5 ns wait, the cloud shrinks to the 2p dumbbell (423 pm) and a 1.89 eV red-light photon shoots away to the right.",
+      "funFact": "The 3d state is about ten times longer-lived than the 2p state (15.5 ns vs 1.6 ns) because its smaller transition frequency reduces the spontaneous emission rate, which scales as frequency cubed."
+    }
+  },
+  "scientific": {
+    "narrative": "A hydrogen atom in the 3d (n = 3, l = 2, m = 0) state undergoes spontaneous electric dipole decay (Δl = -1) to the 2p (n = 2, l = 1, m = 0) state, emitting a Balmer-alpha (Hα) photon with energy E = E₃ - E₂ = 1.8887 eV (vacuum wavelength λ = 656.5 nm; 656.3 nm in air). From the hydrogen radial dipole matrix element, the spontaneous emission rate is A(3d → 2p) = 6.47 × 10⁷ s⁻¹, giving a mean 3d lifetime of τ = 15.5 ns. The 3d cloud's radial probability peaks at 9 a₀ = 476 pm and its 90% boundary lies at 15.80 a₀ = 836 pm.",
+    "equations": [
+      {
+        "label": "Balmer-alpha photon energy",
+        "tex": "E = E₃ - E₂ = -1.511 - (-3.400) = 1.8887 eV"
+      },
+      {
+        "label": "Vacuum wavelength",
+        "tex": "λ = hc / E = 656.5 nm (visible red)"
+      },
+      {
+        "label": "Spontaneous emission rate (3d → 2p)",
+        "tex": "A = 6.47 × 10⁷ s⁻¹,  τ = 1/A = 15.5 ns"
+      }
+    ],
+    "constants": [
+      "3d state energy: -1.511 eV",
+      "2p state energy: -3.400 eV",
+      "H-alpha photon: 1.8887 eV, λ = 656.5 nm (vacuum)",
+      "Mean 3d lifetime: 15.5 ns",
+      "3d 90% radius: 15.80 a₀ = 836 pm"
+    ]
+  },
+  "particles": [
+    { "type": "proton", "position": { "x": 0, "y": 0, "z": 0 } },
+    {
+      "id": "e1",
+      "type": "electron",
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "orbital": { "n": 3, "l": 2, "m": 0 }
+    }
+  ],
+  "events": [
+    {
+      "time": 150,
+      "action": "emit",
+      "electronId": "e1",
+      "targetOrbital": { "n": 2, "l": 1, "m": 0 },
+      "particle": {
+        "type": "photon",
+        "position": { "x": 0, "y": 0, "z": 0 },
+        "direction": { "x": 1, "y": 0, "z": 0 },
+        "energy": 1.88865
+      }
+    }
+  ],
+  "compressions": [
+    {
+      "start": 0,
+      "end": 150,
+      "realFs": 15467653.5,
+      "label": "average 3d lifetime"
+    }
+  ],
+  "simplifications": [
+    "Spontaneous emission happens at a random moment; the wait is set to the average 3d lifetime, 15.5 ns. The emitted photon's direction is also random in reality.",
+    "After reaching 2p, a real atom would decay again to 1s in about 1.6 ns; this scenario stops at 2p to isolate the visible H-alpha step."
+  ],
+  "extent": 900000
+}

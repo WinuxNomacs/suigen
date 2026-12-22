@@ -5,7 +5,10 @@ import { checkScenarioPhysics } from './validateScenario';
 import hydrogenGroundState from '../../../scenarios/hydrogen-ground-state.json';
 import photonAbsorption from '../../../scenarios/photon-absorption.json';
 import photonEmission from '../../../scenarios/photon-emission.json';
+import balmerAlpha from '../../../scenarios/balmer-alpha.json';
+import stimulatedEmission from '../../../scenarios/stimulated-emission.json';
 import heliumAtom from '../../../scenarios/helium-atom.json';
+import heliumIon from '../../../scenarios/helium-ion.json';
 import comptonScattering from '../../../scenarios/compton-scattering.json';
 import deuteriumFormation from '../../../scenarios/deuterium-formation.json';
 import hydrogenIonization from '../../../scenarios/hydrogen-ionization.json';
@@ -14,8 +17,11 @@ export const RAW_PRESETS: Record<string, unknown> = {
   'hydrogen-ground-state': hydrogenGroundState,
   'photon-absorption': photonAbsorption,
   'photon-emission': photonEmission,
+  'balmer-alpha': balmerAlpha,
+  'stimulated-emission': stimulatedEmission,
   'hydrogen-ionization': hydrogenIonization,
   'helium-atom': heliumAtom,
+  'helium-ion': heliumIon,
   'compton-scattering': comptonScattering,
   'deuterium-formation': deuteriumFormation,
 };

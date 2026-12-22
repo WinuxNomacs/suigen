@@ -76,13 +76,10 @@
     },
     {
       "time": 120,
-      "action": "remove",
-      "targetId": "photon1"
-    },
-    {
-      "time": 120,
-      "action": "spawn",
-      "particle": {
+      "action": "scatter",
+      "photonId": "photon1",
+      "electronId": "e1",
+      "photon": {
         "id": "photon2",
         "type": "photon",
         "position": {
@@ -96,17 +93,8 @@
           "z": 0
         },
         "energy": 83633.4
-      }
-    },
-    {
-      "time": 120,
-      "action": "remove",
-      "targetId": "e1"
-    },
-    {
-      "time": 120,
-      "action": "spawn",
-      "particle": {
+      },
+      "electron": {
         "id": "e2",
         "type": "electron",
         "position": {

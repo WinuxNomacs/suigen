@@ -67,6 +67,14 @@ const event = z.discriminatedUnion('action', [
     protonId: z.string(),
     particle,
   }),
+  z.strictObject({
+    time: ticks,
+    action: z.literal('scatter'),
+    photonId: z.string(),
+    electronId: z.string(),
+    photon: particle.describe('Scattered photon: outgoing direction and Compton-shifted energy (eV)'),
+    electron: particle.describe('Recoiling electron: outgoing direction, speed (fraction of c) and kinetic energy (eV)'),
+  }),
 ]);
 
 const compression = z

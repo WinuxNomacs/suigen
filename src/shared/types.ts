@@ -31,7 +31,7 @@ export interface ParticleData {
 
 export interface ScenarioEvent {
   time: number;
-  action: 'spawn' | 'absorb' | 'emit' | 'remove' | 'move' | 'edit' | 'capture' | 'ionize';
+  action: 'spawn' | 'absorb' | 'emit' | 'remove' | 'move' | 'edit' | 'capture' | 'ionize' | 'scatter';
   particle?: Partial<ParticleData> & { type: ParticleType };
   photonId?: string;
   electronId?: string;
@@ -46,6 +46,9 @@ export interface ScenarioEvent {
   orbital?: OrbitalState;
   energy?: number;
   spin?: number | null;
+  /** Outgoing particles for a Compton `scatter` event. */
+  photon?: Partial<ParticleData> & { type: ParticleType };
+  electron?: Partial<ParticleData> & { type: ParticleType };
 }
 
 export interface LaymanDescription {
