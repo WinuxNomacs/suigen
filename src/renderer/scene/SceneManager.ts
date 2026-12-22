@@ -73,6 +73,16 @@ export class SceneManager {
     this.frame(this.lastExtent);
   }
 
+  /** Shows or hides the world coordinate axes helper (hidden in Scale Explorer). */
+  setAxesVisible(visible: boolean): void {
+    this.axes.visible = visible;
+  }
+
+  /** Recomputes renderer size and camera aspect after layout changes (e.g. toggling toolbar). */
+  resize(): void {
+    this.onResize();
+  }
+
   /** World distance in fm per CSS pixel at the camera's orbit target. */
   fmPerPixel(): number {
     const h = this.container.clientHeight;

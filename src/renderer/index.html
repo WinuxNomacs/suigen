@@ -50,6 +50,12 @@
       <button id="speed-value" title="Reset speed to 0.25x" aria-label="Reset speed to 0.25x">0.25x</button>
       <span id="time-display">t = 0 fs</span>
     </div>
+    <div id="scale-explorer-bar" hidden>
+      <label for="scale-slider">Scale</label>
+      <div id="scale-band-stops" class="scale-band-stops"></div>
+      <input id="scale-slider" type="range" min="0" max="1" step="0.001" value="0" title="Drag to zoom across scales (10^-1 m to 10^-18 m)" aria-label="Logarithmic scale" />
+      <span id="scale-bar-readout">10.0 cm (10^-1 m)</span>
+    </div>
   </div>
   <script type="module" src="app.ts"></script>
 </body>

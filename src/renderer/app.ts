@@ -11,10 +11,27 @@ import { h } from './ui/dom';
 import { resolveShortcut } from './ui/shortcuts';
 import { ParticleData, ParticleType, Vec3 } from '../shared/types';
 import { TICKS_PER_REAL_SECOND } from '../shared/constants';
+import { SCALE_EXPLORER_EXTENT, ScaleExplorer } from './scale/ScaleExplorer';
+import {
+  SCALE_BANDS,
+  formatLengthScale,
+  formatProbeEnergy,
+  formatTimeScale,
+  logMetersToSlider,
+  sliderToLogMeters,
+} from './scale/scaleModel';
 
+const appEl = document.getElementById('app')!;
+const toolbarEl = document.getElementById('toolbar')!;
+const timelineEl = document.getElementById('timeline')!;
+const scaleExplorerBar = document.getElementById('scale-explorer-bar')!;
+const scaleBandStopsEl = document.getElementById('scale-band-stops')!;
+const scaleSliderEl = document.getElementById('scale-slider') as HTMLInputElement;
+const scaleBarReadoutEl = document.getElementById('scale-bar-readout')!;
 const viewport = document.getElementById('viewport')!;
 const sceneManager = new SceneManager(viewport);
 const particleManager = new ParticleManager(sceneManager.scene);
+const scaleExplorer = new ScaleExplorer(sceneManager.scene);
 const engine = new SimulationEngine(particleManager);
 engine.setOnLoad(() => {
   sceneManager.frame(engine.getExtent());
@@ -99,6 +116,99 @@ const scaleBarLabel = h('span', { class: 'scale-bar-label' });
 const scaleBar = h('div', { id: 'scale-bar', title: 'Scale at the camera orbit target' }, scaleBarLabel, scaleBarLine);
 viewport.appendChild(scaleBar);
 let lastScaleKey = '';
+
+// Scale Explorer viewport HUD (bottom-left; shown only while Scale Explorer is active).
+const hudLengthEl = h('span', { id: 'scale-hud-length', class: 'scale-hud-value' });
+const hudTimeEl = h('span', { id: 'scale-hud-time', class: 'scale-hud-value' });
+const hudProbeEl = h('span', { id: 'scale-hud-probe', class: 'scale-hud-value' });
+const scaleHud = h('div', { id: 'scale-hud' },
+  h('div', { class: 'scale-hud-row' }, h('span', { class: 'scale-hud-key' }, 'Length'), hudLengthEl),
+  h('div', { class: 'scale-hud-row' }, h('span', { class: 'scale-hud-key' }, 'Time'), hudTimeEl),
+  h('div', { class: 'scale-hud-row' }, h('span', { class: 'scale-hud-key' }, 'Probe E = hc/\u03bb'), hudProbeEl),
+  h('div', { class: 'scale-hud-hint' }, 'Scroll or slider to zoom \u00b7 Drag to orbit'),
+);
+scaleHud.hidden = true;
+viewport.appendChild(scaleHud);
+
+const scaleBandButtons = new Map<string, HTMLButtonElement>();
+for (const band of SCALE_BANDS) {
+  const btn = h('button', {
+    type: 'button',
+    class: 'scale-stop-btn',
+    'data-band': band.id,
+    title: `${band.name} (${formatLengthScale(band.centerLogM).power})`,
+  }, band.shortLabel) as HTMLButtonElement;
+  btn.addEventListener('click', () => scaleExplorer.jumpToBand(band.id));
+  scaleBandStopsEl.appendChild(btn);
+  scaleBandButtons.set(band.id, btn);
+}
+
+scaleSliderEl.addEventListener('input', () => {
+  scaleExplorer.setLogMeters(sliderToLogMeters(Number(scaleSliderEl.value)));
+});
+
+scaleExplorer.setOnChange((logMeters, band) => {
+  const len = formatLengthScale(logMeters);
+  const time = formatTimeScale(logMeters);
+  const probe = formatProbeEnergy(logMeters);
+  const sliderVal = logMetersToSlider(logMeters).toFixed(4);
+  if (document.activeElement !== scaleSliderEl) scaleSliderEl.value = sliderVal;
+  scaleBarReadoutEl.textContent = `${len.human} (${len.power})`;
+  hudLengthEl.textContent = `${len.human} (${len.power})`;
+  hudTimeEl.textContent = `~${time.human} (${time.power})`;
+  hudProbeEl.textContent = probe;
+  for (const [id, btn] of scaleBandButtons) {
+    const on = id === band.id;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  }
+  infoPanel.showScaleBand(band);
+});
+
+function enterScaleExplorer(): void {
+  engine.pause();
+  clearSelection();
+  engine.loadScenario([], []);
+  appEl.classList.add('scale-mode');
+  toolbarEl.hidden = true;
+  timelineEl.hidden = true;
+  legend.hidden = true;
+  scaleBar.hidden = true;
+  btnLabels.hidden = true;
+  scaleExplorerBar.hidden = false;
+  scaleHud.hidden = false;
+  sceneManager.setAxesVisible(false);
+  sceneManager.controls.enableZoom = false;
+  sceneManager.resize();
+  sceneManager.frame(SCALE_EXPLORER_EXTENT);
+  scaleExplorer.enter();
+}
+
+function exitScaleExplorer(): void {
+  if (!scaleExplorer.isActive()) return;
+  scaleExplorer.exit();
+  appEl.classList.remove('scale-mode');
+  toolbarEl.hidden = false;
+  timelineEl.hidden = false;
+  legend.hidden = false;
+  scaleBar.hidden = false;
+  btnLabels.hidden = false;
+  scaleExplorerBar.hidden = true;
+  scaleHud.hidden = true;
+  sceneManager.setAxesVisible(true);
+  sceneManager.controls.enableZoom = true;
+  sceneManager.resize();
+  sceneManager.frame(engine.getExtent());
+}
+
+infoPanel.setScaleExplorerHandlers({ onEnter: enterScaleExplorer, onExit: exitScaleExplorer });
+
+// Capture mouse wheel inside Scale Explorer so scrolling zooms logarithmically instead of OrbitControls dolly.
+viewport.addEventListener('wheel', (event) => {
+  if (!scaleExplorer.isActive()) return;
+  event.preventDefault();
+  scaleExplorer.zoomByWheel(event.deltaY);
+}, { passive: false, capture: true });
 
 function updateScaleBar(): void {
   const spec = computeScaleBar(sceneManager.fmPerPixel());
@@ -208,6 +318,21 @@ infoPanel.setOnLeaveParticle(() => {
 
 document.addEventListener('keydown', (e) => {
   const action = resolveShortcut(e, selectedId !== null);
+  if (scaleExplorer.isActive()) {
+    if (action === 'clear-selection') {
+      shortcutsPopover.hidden = true;
+      btnShortcuts.classList.remove('on');
+      btnShortcuts.setAttribute('aria-expanded', 'false');
+    } else if (action === 'reset-view') {
+      sceneManager.frame(SCALE_EXPLORER_EXTENT);
+    } else if (action === 'step-forward' || action === 'step-back') {
+      e.preventDefault();
+      const idx = SCALE_BANDS.findIndex(b => b.id === scaleExplorer.getActiveBand().id);
+      const next = action === 'step-forward' ? Math.min(SCALE_BANDS.length - 1, idx + 1) : Math.max(0, idx - 1);
+      scaleExplorer.jumpToBand(SCALE_BANDS[next].id);
+    }
+    return;
+  }
   if (action === 'delete') {
     e.preventDefault();
     deleteSelected();
@@ -251,6 +376,7 @@ interface Drag {
 let drag: Drag | null = null;
 
 function markerUnderPointer(event: MouseEvent): string | undefined {
+  if (scaleExplorer.isActive()) return;
   setRay(event);
   const hits = raycaster.intersectObjects(particleManager.getMarkers(), false);
   return hits.length > 0 ? particleIdOf(hits[0].object) : undefined;
@@ -277,7 +403,7 @@ viewport.addEventListener('pointerdown', (event) => {
 }, { capture: true });
 
 function dragTargets(event: PointerEvent): Map<string, THREE.Vector3> | null {
-  if (!drag) return null;
+  if (!drag || scaleExplorer.isActive()) return null;
   setRay(event);
   const hit = raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3());
   if (!hit) return null;
@@ -331,6 +457,7 @@ viewport.addEventListener('click', (event) => {
   pointerDown = null;
   if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_THRESHOLD_PX) return;
 
+  if (scaleExplorer.isActive()) return;
   setRay(event);
   const selectedType = toolbar.getSelectedType();
 
@@ -371,6 +498,12 @@ function animate(): void {
   const now = performance.now();
   const deltaSec = (now - lastTime) / 1000;
   lastTime = now;
+
+  if (scaleExplorer.isActive()) {
+    scaleExplorer.update(deltaSec);
+    sceneManager.render();
+    return;
+  }
 
   if (engine.state.playing) {
     engine.tick(deltaSec * TICKS_PER_REAL_SECOND);

@@ -10,8 +10,9 @@ import {
   MyScenarios, ScenarioText, buildScenario, parseScenarioText, serializeScenario, textOf,
 } from '../scenarios/userScenarios';
 import { openScenarioFile, saveScenarioFile } from '../files';
+import { GENERAL_SCALE_SIMPLIFICATIONS, ScaleBand, formatLengthScale, formatProbeEnergy, formatTimeScale } from '../scale/scaleModel';
 
-type PanelMode = 'gallery' | 'description' | 'particle';
+type PanelMode = 'gallery' | 'description' | 'particle' | 'scale';
 
 export interface ParticleActions {
   onDelete?: () => void;
@@ -141,6 +142,9 @@ export class InfoPanel {
   private galleryMessage: HTMLElement | null = null; // problems from the last file opened
   private myScenarios = new MyScenarios();
   private onLeaveParticle?: () => void;
+  private onEnterScaleExplorer?: () => void;
+  private onExitScaleExplorer?: () => void;
+  private activeScaleBandId: string | null = null;
   private particleView: ParticleView | null = null;
 
   private tutorial: Tutorial;
@@ -199,6 +203,76 @@ export class InfoPanel {
     this.onLeaveParticle = cb;
   }
 
+  /** Connects the Gallery card and back button to Scale Explorer mode. */
+  setScaleExplorerHandlers(handlers: { onEnter: () => void; onExit: () => void }): void {
+    this.onEnterScaleExplorer = handlers.onEnter;
+    this.onExitScaleExplorer = handlers.onExit;
+  }
+
+  /** Displays the active Scale Explorer band details; skips DOM rebuild when the band has not changed. */
+  showScaleBand(band: ScaleBand): void {
+    if (this.mode === 'scale' && this.activeScaleBandId === band.id) return;
+    this.mode = 'scale';
+    this.activeScaleBandId = band.id;
+    this.particleView = null;
+    this.currentScenario = null;
+    this.inSandbox = false;
+
+    const back = this.backButton('back-to-gallery', '\u2190 Scenarios', () => {
+      this.onExitScaleExplorer?.();
+      this.renderGallery();
+    });
+
+    const len = formatLengthScale(band.centerLogM);
+    const time = formatTimeScale(band.centerLogM);
+    const probe = formatProbeEnergy(band.centerLogM);
+
+    const sciBox = h('div', { id: 'science-content', class: 'science-content' },
+      h('p', { class: 'sci-narrative' }, band.scienceNarrative),
+      h('div', { class: 'sci-equations' }, ...band.equations.map(eq =>
+        h('div', { class: 'equation' },
+          h('span', { class: 'eq-label' }, `${eq.label}: `),
+          h('span', { class: 'eq-tex' }, eq.tex),
+        ),
+      )),
+      h('div', { class: 'sci-constants' },
+        h('ul', {},
+          h('li', {}, `Characteristic scale: ${len.human} (${len.power})`),
+          h('li', {}, `Characteristic timescale: ~${time.human} (${time.power})`),
+          h('li', {}, `Resolution probe energy (hc/\u03bb): ${probe}`),
+          ...band.constants.map(c => h('li', {}, c)),
+        ),
+      ),
+    );
+    sciBox.hidden = true;
+    const sciBtn = h('button', { id: 'toggle-science', class: 'toggle-science' }, 'Show Science \u25bc');
+    sciBtn.addEventListener('click', () => {
+      sciBox.hidden = !sciBox.hidden;
+      sciBtn.textContent = sciBox.hidden ? 'Show Science \u25bc' : 'Hide Science \u25b2';
+    });
+
+    const simp = h('details', { class: 'simplifications' },
+      h('summary', {}, 'Simplifications'),
+      h('ul', {}, ...[...band.simplifications, ...GENERAL_SCALE_SIMPLIFICATIONS].map(t => h('li', {}, t))),
+    );
+
+    this.show(
+      back,
+      h('div', { class: 'desc-header' },
+        h('div', { class: 'scale-band-badge', id: 'scale-band-badge' }, `${len.power} \u00b7 ${len.human}`),
+        h('div', { class: 'desc-title', id: 'scale-band-title' }, band.name),
+        h('div', { class: 'desc-summary' }, band.title),
+      ),
+      h('div', { class: 'desc-sections' },
+        h('details', { open: 'true' }, h('summary', {}, 'What you are seeing'), h('p', {}, band.whatsHere)),
+        h('details', {}, h('summary', {}, 'Why this scale matters'), h('p', {}, band.whyItMatters)),
+      ),
+      sciBtn,
+      sciBox,
+      simp,
+    );
+  }
+
   private show(...children: Child[]): void {
     this.container.replaceChildren(...children.filter((c): c is Node | string => !!c));
   }
@@ -211,6 +285,7 @@ export class InfoPanel {
     );
     card.addEventListener('click', () => {
       if (key === 'sandbox') this.openSandbox(null);
+      else if (key === 'scale-explorer') this.onEnterScaleExplorer?.();
       else this.openPreset(key);
     });
     return card;
@@ -225,6 +300,7 @@ export class InfoPanel {
   private renderGallery(): void {
     this.tutorial.stop(false);
     this.mode = 'gallery';
+    this.activeScaleBandId = null;
     this.particleView = null;
     this.currentScenario = null;
     this.inSandbox = false;
@@ -236,6 +312,13 @@ export class InfoPanel {
     this.show(
       h('h3', {}, 'Explore'),
       h('div', { class: 'scenario-gallery' }, ...cards),
+      this.card(
+        'scale-explorer',
+        'Scale Explorer',
+        'Hand to Fermions',
+        'Zoom smoothly across 17 orders of magnitude from living tissue to quarks and quantum fields',
+        'scale-explorer-card',
+      ),
       this.card('sandbox', 'Sandbox', 'Free Exploration', 'Place particles freely and watch them interact', 'sandbox-card'),
       h('h3', {}, 'My scenarios'),
       this.galleryMessage,

@@ -15,8 +15,8 @@ test.describe('Suigen web UI', () => {
     const { errors } = trackErrors(page);
     await page.goto('/');
 
-    // 10 presets + Sandbox card
-    await expect(page.locator('#info-panel .scenario-card[data-scenario]')).toHaveCount(11);
+    // 10 presets + Scale Explorer + Sandbox cards
+    await expect(page.locator('#info-panel .scenario-card[data-scenario]')).toHaveCount(12);
 
     // Helium Ion (He+): Z=2 energy levels, absorption marker jumps 1s -> 2p
     await page.locator('[data-scenario="helium-ion"]').click();
@@ -205,6 +205,46 @@ test.describe('Suigen web UI', () => {
       await rm(savedPath, { force: true });
       await rm(invalidPath, { force: true });
     }
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Scale Explorer zooms smoothly across hand to fermion bands and restores scenario UI on exit', async ({ page }) => {
+    const { errors } = trackErrors(page);
+    await page.goto('/');
+
+    await page.locator('[data-scenario="scale-explorer"]').click();
+    await expect(page.locator('#scale-explorer-bar')).toBeVisible();
+    await expect(page.locator('#scale-hud')).toBeVisible();
+    await expect(page.locator('#toolbar')).toBeHidden();
+    await expect(page.locator('#timeline')).toBeHidden();
+    await expect(page.locator('#scale-band-title')).toHaveText('Human Hand');
+    await expect(page.locator('#scale-hud-length')).toContainText('10^-1 m');
+
+    // Click band stops and confirm HUD + panel update accurately
+    await page.locator('#scale-band-stops button[data-band="atom"]').click();
+    await expect(page.locator('#scale-band-title')).toHaveText('Single Atom', { timeout: 5_000 });
+    await expect(page.locator('#scale-hud-probe')).toContainText('keV');
+
+    await page.locator('#scale-band-stops button[data-band="fermion"]').click();
+    await expect(page.locator('#scale-band-title')).toHaveText('Fundamental Fermions & Fields', { timeout: 5_000 });
+    await expect(page.locator('#scale-hud-probe')).toContainText('TeV');
+    await page.locator('#toggle-science').click();
+    await expect(page.locator('#science-content')).toContainText('1.24 TeV');
+
+    // Direct slider control jumps straight back to Nucleus band
+    await page.locator('#scale-slider').evaluate((el: HTMLInputElement) => {
+      el.value = String((-1 - -14.5) / 17);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#scale-band-title')).toHaveText('Atomic Nucleus');
+
+    // Back to gallery restores normal toolbar and timeline
+    await page.locator('#back-to-gallery').click();
+    await expect(page.locator('#scale-explorer-bar')).toBeHidden();
+    await expect(page.locator('#scale-hud')).toBeHidden();
+    await expect(page.locator('#toolbar')).toBeVisible();
+    await expect(page.locator('#timeline')).toBeVisible();
 
     expect(errors).toEqual([]);
   });
