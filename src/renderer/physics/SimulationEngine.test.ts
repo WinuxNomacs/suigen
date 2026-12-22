@@ -628,8 +628,8 @@ describe('SimulationEngine', () => {
       const a = setup();
       a.engine.loadScenario(hydrogen, []);
       a.engine.seek(20);
-      expect(a.engine.editParticle('e', { orbital: { n: 2, l: 1, m: 0 }, spin: 0.5 })).toBe(true);
-      expect(a.pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+      expect(a.engine.editParticle('e', { orbital: { n: 3, l: 2, m: 0 }, spin: 0.5 })).toBe(true);
+      expect(a.pm.getParticle('e')!.data.orbital).toEqual({ n: 3, l: 2, m: 0 });
       expect(a.pm.getParticle('e')!.data.spin).toBe(0.5);
 
       a.engine.seek(10); // before the edit
@@ -637,7 +637,7 @@ describe('SimulationEngine', () => {
       expect(a.pm.getParticle('e')!.data.spin).toBeUndefined();
 
       a.engine.seek(30); // replay reapplies it
-      expect(a.pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+      expect(a.pm.getParticle('e')!.data.orbital).toEqual({ n: 3, l: 2, m: 0 });
       expect(a.pm.getParticle('e')!.data.spin).toBe(0.5);
 
       expect(a.engine.editParticle('e', { spin: null })).toBe(true);
@@ -660,11 +660,11 @@ describe('SimulationEngine', () => {
       engine.addUserParticle('photon', { x: -600000, y: 0, z: 0 }, { direction: { x: 1, y: 0, z: 0 }, energy: 5 });
       const photonId = pm.getAllParticles().find(p => p.type === 'photon')!.id;
 
-      // Rejects mismatched or out-of-range edits.
+      // Rejects mismatched or out-of-range edits (4f cannot be drawn).
       expect(engine.editParticle('s0', { orbital: { n: 2, l: 1, m: 0 } })).toBe(false);
       expect(engine.editParticle('e', { energy: 10.2 })).toBe(false);
       expect(engine.editParticle(photonId, { energy: -1 })).toBe(false);
-      expect(engine.editParticle('e', { orbital: { n: 3, l: 2, m: 0 } })).toBe(false);
+      expect(engine.editParticle('e', { orbital: { n: 4, l: 3, m: 0 } })).toBe(false);
       expect(engine.editParticle('e', { spin: 1 })).toBe(false);
 
       // Tuning the photon to 10.1987 eV at t = 20 makes it absorb on reaching the 1s cloud.

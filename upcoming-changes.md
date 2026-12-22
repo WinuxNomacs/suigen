@@ -6,11 +6,10 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- **Phase 21: True orbital visuals, radial nodes, and `d` orbitals** - real `|ψ_{nlm}|²` clouds, radial nodes, `m = ±1` rings (8.7), `d` orbitals and `2p → 3d` transitions (8.8).
+- **Phase 22: Energy-level diagram and new teaching scenarios** - synced Grotrian diagram, Z-scaled `He⁺` levels, validated Compton `scatter` event, Balmer-alpha and stimulated emission scenarios.
 
 **Then**
 
-- **Phase 22: Energy-level diagram and new teaching scenarios** - synced Grotrian diagram, Z-scaled `He⁺` levels, validated Compton `scatter` event, Balmer-alpha and stimulated emission scenarios.
 - **Phase 23: Repeatable end-to-end UI tests** - committed E2E test suite for Electron and browser flows.
 
 **Later**
@@ -317,10 +316,10 @@ Planned 2026-12-21 from the project review. Bug fixes first, then performance/do
 
 Absorbs earlier Later items 8.7 (`m = ±1` rings) and 8.8 (`2p → 3d` transitions).
 
-- [ ] **21.1 Real `|ψ_{nlm}(r, θ, φ)|²` cloud rendering** ([OrbitalMesh.ts](src/renderer/particles/OrbitalMesh.ts), [hydrogen.ts](src/renderer/physics/hydrogen.ts)): replace squashed-sphere `p` lobes with sampled probability clouds or spherical-harmonic isosurfaces/shaders that show radial nodes (`2s`, `3s`, `3p`, `4s`, `4p`), toroidal `m = ±1` `p` orbitals (item 8.7), and `d` orbitals (`3d`, `4d`, `l = 2`).
-- [ ] **21.2 Enable `d` transitions** ([transitions.ts](src/renderer/physics/transitions.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts), [InfoPanel.ts](src/renderer/ui/InfoPanel.ts)): raise `MAX_RENDERED_L` from `1` to `2`, support `2p → 3d` (item 8.8) and `3d → 2p` / `3p → 4d`, and update the general Simplifications text.
-- [ ] **21.3 Tests and visual check**: unit tests for `d`-orbital radii, transitions and validator rules; visual inspection of `1s`, `2s`, `2p (m = 0, ±1)`, `3p`, and `3d` clouds in the running app.
-- [ ] **Open decision (before building)**: visual representation for clouds (Monte Carlo point cloud vs multi-shell isosurface mesh vs volumetric shader) balancing clarity and 60 fps on integrated GPUs.
+- [x] **21.1 Real `|ψ_{nlm}(r, θ, φ)|²` cloud rendering** ([OrbitalMesh.ts](src/renderer/particles/OrbitalMesh.ts), [hydrogen.ts](src/renderer/physics/hydrogen.ts), [ParticleManager.ts](src/renderer/particles/ParticleManager.ts)): replaced squashed-sphere `p` lobes with deterministically sampled 3,600-point `|ψ_{nlm}|²` probability clouds (radial CDF inversion + polar `|Y_l^m|²` rejection sampling) inside a faint 90% picking shell, showing radial nodes (`2s`, `3s`, `3p`, `4s`, `4p`), toroidal `m = ±1` `p` rings (8.7), and `d` orbitals (`3d`, `4d`, `l = 2`). Orbital `edit` events now swap clouds immediately even when paused at `t = 0`.
+- [x] **21.2 Enable `d` transitions** ([transitions.ts](src/renderer/physics/transitions.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [InfoPanel.ts](src/renderer/ui/InfoPanel.ts), [index.html](src/renderer/index.html)): raised `MAX_RENDERED_L` from `1` to `2`, enabled `2p → 3d` (8.8), `3p → 4d`, `3d → 4p`, and `d` orbital editing in the Particle panel, and updated the general Simplifications text and README.
+- [x] **21.3 Tests and visual check**: statistical wavefunction tests (`<r>`, `<cos²θ>`, 90% radius, `2s` radial node, `3d`/`4d` closed forms in [physics.test.ts](src/renderer/physics/physics.test.ts)), [OrbitalMesh.test.ts](src/renderer/particles/OrbitalMesh.test.ts), validator/engine `d`-orbital tests, and browser visual verification of `1s`, `2s`, `2p (m = 0, +1)`, and `3d (m = 0)`.
+- **Decision (2026-12-21)**: render clouds as sampled 3D probability point clouds from `|ψ_{nlm}(r, θ, φ)|²` plus a subtle 90% boundary shell for picking (shows radial nodes, `m = ±1` rings, and `3d`/`4d` lobes at 60 fps).
 
 ### Phase 22: Energy-level diagram and new teaching scenarios
 
@@ -340,7 +339,7 @@ Absorbs earlier Later items 8.7 (`m = ±1` rings) and 8.8 (`2p → 3d` transitio
   - **Option B (`@playwright/test` / `playwright`, vetted 2026-12-21)**: actively maintained by Microsoft (`github.com/microsoft/playwright`), Apache-2.0 license, `1.6x` release line supporting Node 22/24/26, built-in Electron (`_electron.launch`) and browser drivers with auto-waiting assertions; heavier dev dependency and optional browser binaries.
 - [ ] **23.2 Automate core user flows**: scenario gallery and science panels, sandbox placement/select/drag/delete across rewinds, label toggle (`L`), timeline scrubbing/speed/loop, sandbox tutorial steps/skip, and save/open/invalid-file handling (stubbed dialogs in Electron, file picker in browser).
 - [ ] **23.3 CI integration**: run locally on demand; decide whether to include in the tag/manual workflow without burning Actions minutes.
-- [ ] **Open decision (before building)**: Option A (zero-dependency Node CDP runner) vs Option B (`@playwright/test`), and whether to add it to CI.
+- **Decision (2026-12-21)**: use `@playwright/test` (pinned exact in `devDependencies`, zero impact on packaged app) and run `npm run test:e2e` locally on demand only (saves GitHub Actions minutes).
 
 ## Done
 

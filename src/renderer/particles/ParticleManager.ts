@@ -184,18 +184,25 @@ export class ParticleManager {
     return clouds;
   }
 
-  // Crossfade the old orbital cloud into the new one, driven by simulation time in update().
-  setOrbital(id: string, orbital: OrbitalState, startTime: number): void {
+  // Crossfade the old orbital cloud into the new one when `startTime` is given; otherwise swap immediately (edits).
+  setOrbital(id: string, orbital: OrbitalState, startTime?: number): void {
     const sp = this.particles.get(id);
     if (!sp || sp.data.type !== 'electron') return;
-    if (sp.morph) this.removeOrbitalMesh(sp.morph.from);
+    if (sp.morph) {
+      this.removeOrbitalMesh(sp.morph.from);
+      sp.morph = undefined;
+    }
     if (sp.orbitalMesh && sp.data.orbital) {
-      sp.morph = {
-        from: sp.orbitalMesh,
-        fromRadius: orbitalRadius(sp.data.orbital, sp.data.effectiveCharge),
-        toRadius: orbitalRadius(orbital, sp.data.effectiveCharge),
-        startTime,
-      };
+      if (startTime !== undefined) {
+        sp.morph = {
+          from: sp.orbitalMesh,
+          fromRadius: orbitalRadius(sp.data.orbital, sp.data.effectiveCharge),
+          toRadius: orbitalRadius(orbital, sp.data.effectiveCharge),
+          startTime,
+        };
+      } else {
+        this.removeOrbitalMesh(sp.orbitalMesh);
+      }
     }
     sp.data.orbital = { ...orbital };
     this.attachOrbital(sp, orbital);

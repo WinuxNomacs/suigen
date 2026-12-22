@@ -2,7 +2,7 @@ import { OrbitalState } from '../../shared/types';
 import { HYDROGEN_BINDING_EV, ABSORPTION_TOLERANCE_EV, ELECTRON_MASS, PROTON_MASS } from '../../shared/constants';
 
 const MAX_N = 4;
-const MAX_RENDERED_L = 1; // only s and p shapes exist
+const MAX_RENDERED_L = 2; // s, p, and d clouds up to n = 4
 
 // Bohr levels E_n = -13.598 eV / n² (reduced-mass corrected; fine structure ignored).
 export function energyLevel(n: number): number {

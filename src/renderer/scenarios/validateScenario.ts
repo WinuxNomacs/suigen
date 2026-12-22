@@ -6,7 +6,7 @@ import { electronSpeed } from '../physics/SimulationEngine';
 import { energyLevel, ionizationKineticEnergy } from '../physics/transitions';
 
 const MAX_RENDERED_N = 4;
-const MAX_RENDERED_L = 1;
+const MAX_RENDERED_L = 2;
 
 type ScenarioParticle = Partial<ParticleData> & { type: ParticleType };
 
@@ -33,7 +33,7 @@ export function checkScenarioPhysics(s: Scenario): string[] {
     if (p.orbital) {
       if (p.type !== 'electron') problems.push(`${where}: only electrons have orbitals`);
       if (p.orbital.n > MAX_RENDERED_N || p.orbital.l > MAX_RENDERED_L) {
-        problems.push(`${where}: orbital ${fmt(p.orbital)} cannot be drawn (s and p up to n = ${MAX_RENDERED_N})`);
+        problems.push(`${where}: orbital ${fmt(p.orbital)} cannot be drawn (s, p and d up to n = ${MAX_RENDERED_N})`);
       }
     }
     if (p.spin !== undefined) {
@@ -83,7 +83,7 @@ export function checkScenarioPhysics(s: Scenario): string[] {
           if (target.type !== 'electron' || !target.orbital) {
             problems.push(`${where}: only a bound electron can change orbital`);
           } else if (e.orbital.n > MAX_RENDERED_N || e.orbital.l > MAX_RENDERED_L) {
-            problems.push(`${where}: orbital ${fmt(e.orbital)} cannot be drawn (s and p up to n = ${MAX_RENDERED_N})`);
+            problems.push(`${where}: orbital ${fmt(e.orbital)} cannot be drawn (s, p and d up to n = ${MAX_RENDERED_N})`);
           } else {
             target.orbital = e.orbital;
           }
