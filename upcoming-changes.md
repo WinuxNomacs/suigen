@@ -301,13 +301,15 @@ Planned 2026-12-21 from the project review. Bug fixes first, then performance/do
 
 ### Phase 19: Performance and docs hygiene
 
-- [ ] **19.1 Reuse `PhotonTrail` buffers and skip idle frame updates** ([PhotonTrail.ts](src/renderer/particles/PhotonTrail.ts), [ParticleManager.ts](src/renderer/particles/ParticleManager.ts), [app.ts](src/renderer/app.ts)): pre-allocate a fixed `Float32Array` position buffer updated in place (`needsUpdate = true`) with no per-frame `Vector3` allocations, and skip `ParticleManager.update()` when time and scene state are unchanged while paused.
-- [ ] **19.2 Faster `hydrogenRadii` integration** ([hydrogen.ts](src/renderer/physics/hydrogen.ts)): replace the 200,000-step midpoint loop (1.6 MB `Float64Array` per `(n, l)` pair on first load) with Simpson's rule over a few thousand steps, verified against the existing radial accuracy tests in `physics.test.ts`.
+In progress on branch `perf/phase-19-perf-docs`: 19.1, 19.2, and the `CLAUDE.md` cleanup are built and tested; 19.3 (`README.md` wishlist and `package.json` version) awaits the user's decision below.
+
+- [x] **19.1 Reuse `PhotonTrail` buffers and skip idle frame updates** ([PhotonTrail.ts](src/renderer/particles/PhotonTrail.ts), [ParticleManager.ts](src/renderer/particles/ParticleManager.ts), [PhotonTrail.test.ts](src/renderer/particles/PhotonTrail.test.ts)): pre-allocated a fixed `Float32Array` position buffer updated in place (`needsUpdate = true`) with no per-frame `Vector3` allocations, and skip `ParticleManager.update()` when time and scene state are unchanged while paused.
+- [x] **19.2 Faster `hydrogenRadii` integration** ([hydrogen.ts](src/renderer/physics/hydrogen.ts), [physics.test.ts](src/renderer/physics/physics.test.ts)): replaced the 200,000-step midpoint loop (1.6 MB `Float64Array` per `(n, l)` pair) with 4,000-step composite Simpson's rule (32 KB) plus 24-iteration golden-section peak refinement, verified to 4-5 decimal places against closed forms.
 - [ ] **19.3 Clean up `README.md`, `CLAUDE.md`, and version alignment**:
-  - Trim or move the outdated v0 wishlist, unchecked Scientific Accuracy Checklist, and unused dependency estimates (`mathjs`, `uuid`, `electron-store`) out of [README.md](README.md) so it matches the built app and Status table.
-  - Remove `save/load` from the unbuilt list in [CLAUDE.md](CLAUDE.md) (built in Phase 16).
-  - Align [package.json](package.json) version (`1.0.0`) with the git tag scheme (`v0.x.y-beta` vs `v1.0.0`) before the next release tag.
-- [ ] **Open decision (before building)**: whether to delete the old v0 wishlist from `README.md` or move it to `docs/roadmap.md`, and what version number to use in `package.json`.
+  - [ ] Trim or move the outdated v0 wishlist, unchecked Scientific Accuracy Checklist, and unused dependency estimates (`mathjs`, `uuid`, `electron-store`) out of [README.md](README.md) so it matches the built app and Status table.
+  - [x] Removed `save/load` from the unbuilt list in [CLAUDE.md](CLAUDE.md) (built in Phase 16).
+  - [ ] Align [package.json](package.json) version (`1.0.0`) with the git tag scheme (`v0.x.y-beta` vs `v1.0.0`) before the next release tag.
+- [ ] **Open decision (before finishing 19.3)**: whether to delete the old v0 wishlist from `README.md` or move it to `docs/roadmap.md`, and what version number to use in `package.json`.
 
 ### Phase 20: Sandbox property editing and viewport ergonomics
 

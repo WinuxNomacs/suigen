@@ -15,10 +15,15 @@ export function drawnWavelength(energyEv: number | undefined): number {
   return THREE.MathUtils.clamp(drawn, TRAIL_MIN_DRAWN_FM, TRAIL_MAX_DRAWN_FM);
 }
 
+const TRAIL_SEGMENTS = 200;
+const TRAIL_AMPLITUDE = 25000;
+const TRAIL_MAX_LENGTH = 400000;
+
 export class PhotonTrail {
   private line: THREE.Line;
-  private points: THREE.Vector3[] = [];
   private geometry: THREE.BufferGeometry;
+  private positions: Float32Array;
+  private positionAttr: THREE.BufferAttribute;
 
   constructor(scene: THREE.Scene) {
     const material = new THREE.LineBasicMaterial({
@@ -27,35 +32,49 @@ export class PhotonTrail {
       opacity: 0.6,
       blending: THREE.AdditiveBlending,
     });
+    this.positions = new Float32Array((TRAIL_SEGMENTS + 1) * 3);
+    this.positionAttr = new THREE.BufferAttribute(this.positions, 3);
     this.geometry = new THREE.BufferGeometry();
+    this.geometry.setAttribute('position', this.positionAttr);
     this.line = new THREE.Line(this.geometry, material);
     scene.add(this.line);
   }
 
   // `traveled` caps the trail so it never extends behind the point where the photon was created.
   update(position: THREE.Vector3, direction: THREE.Vector3, time: number, energyEv?: number, traveled = Infinity): void {
-    this.points = [];
     const wavelength = drawnWavelength(energyEv);
-    const amplitude = 25000;
-    const trailLength = Math.min(400000, traveled);
-    const segments = 200;
+    const trailLength = Math.min(TRAIL_MAX_LENGTH, traveled);
 
-    const up = new THREE.Vector3(0, 1, 0);
-    const perp = new THREE.Vector3().crossVectors(direction, up).normalize();
-    if (perp.length() < 0.1) {
-      perp.crossVectors(direction, new THREE.Vector3(1, 0, 0)).normalize();
+    // Perpendicular unit vector: direction x (0, 1, 0), falling back to direction x (1, 0, 0).
+    let px = -direction.z;
+    let py = 0;
+    let pz = direction.x;
+    let plen = Math.hypot(px, py, pz);
+    if (plen < 0.1) {
+      px = 0;
+      py = direction.z;
+      pz = -direction.y;
+      plen = Math.hypot(px, py, pz) || 1;
     }
+    px /= plen;
+    py /= plen;
+    pz /= plen;
 
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
+    const k = (Math.PI * 2) / wavelength;
+    const phase = time * 0.01;
+    const arr = this.positions;
+    for (let i = 0; i <= TRAIL_SEGMENTS; i++) {
+      const t = i / TRAIL_SEGMENTS;
       const dist = t * trailLength;
-      const p = position.clone().sub(direction.clone().multiplyScalar(dist));
-      const wave = Math.sin((dist / wavelength) * Math.PI * 2 + time * 0.01) * amplitude * (1 - t);
-      p.add(perp.clone().multiplyScalar(wave));
-      this.points.push(p);
+      const wave = Math.sin(dist * k + phase) * TRAIL_AMPLITUDE * (1 - t);
+      const offset = i * 3;
+      arr[offset] = position.x - direction.x * dist + px * wave;
+      arr[offset + 1] = position.y - direction.y * dist + py * wave;
+      arr[offset + 2] = position.z - direction.z * dist + pz * wave;
     }
 
-    this.geometry.setFromPoints(this.points);
+    this.positionAttr.needsUpdate = true;
+    this.geometry.computeBoundingSphere();
   }
 
   dispose(scene: THREE.Scene): void {

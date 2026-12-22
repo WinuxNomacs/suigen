@@ -24,9 +24,13 @@ describe('hydrogen cloud radii (units of a0)', () => {
   });
 
   it('matches exact closed forms', () => {
-    expect(hydrogenRadii(1, 0).mostLikely).toBeCloseTo(1, 2); // a0
-    expect(hydrogenRadii(2, 0).mostLikely).toBeCloseTo(3 + Math.sqrt(5), 2); // outer 2s peak
-    expect(hydrogenRadii(2, 1).mostLikely).toBeCloseTo(4, 2); // n^2 a0 when l = n - 1
+    expect(hydrogenRadii(1, 0).mostLikely).toBeCloseTo(1, 4); // a0
+    expect(hydrogenRadii(2, 0).mostLikely).toBeCloseTo(3 + Math.sqrt(5), 4); // outer 2s peak
+    expect(hydrogenRadii(2, 1).mostLikely).toBeCloseTo(4, 4); // n^2 a0 when l = n - 1
+    expect(hydrogenRadii(3, 1).mostLikely).toBeCloseTo(12, 4); // outer 3p peak
+    // Analytic 1s cumulative probability: 1 - e^(-2r)(1 + 2r + 2r^2) = 0.9
+    const r90 = hydrogenRadii(1, 0).outer;
+    expect(1 - Math.exp(-2 * r90) * (1 + 2 * r90 + 2 * r90 * r90)).toBeCloseTo(0.9, 5);
   });
 });
 
