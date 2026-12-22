@@ -31,38 +31,81 @@ function radialDensity(n: number, l: number, r: number): number {
 
 const cache = new Map<string, OrbitalRadii>();
 
-/** Radii in units of a0 for Z = 1. Integrates P(r) numerically out to where it is negligible. */
+const SIMPSON_STEPS = 4000; // even: 2,000 Simpson panels (~32 KB instead of 1.6 MB)
+const INV_PHI = (Math.sqrt(5) - 1) / 2;
+
+function refinePeak(n: number, l: number, low: number, high: number): number {
+  let a = low;
+  let b = high;
+  let c = b - INV_PHI * (b - a);
+  let d = a + INV_PHI * (b - a);
+  let fc = radialDensity(n, l, c);
+  let fd = radialDensity(n, l, d);
+  for (let i = 0; i < 24; i++) {
+    if (fc < fd) {
+      a = c;
+      c = d;
+      fc = fd;
+      d = a + INV_PHI * (b - a);
+      fd = radialDensity(n, l, d);
+    } else {
+      b = d;
+      d = c;
+      fd = fc;
+      c = b - INV_PHI * (b - a);
+      fc = radialDensity(n, l, c);
+    }
+  }
+  return (a + b) / 2;
+}
+
+/** Radii in units of a0 for Z = 1. Integrates P(r) with composite Simpson's rule out to where it is negligible. */
 export function hydrogenRadii(n: number, l: number): OrbitalRadii {
   const key = `${n},${l}`;
   const hit = cache.get(key);
   if (hit) return hit;
 
   const rMax = 10 * n * n + 20; // P(r) decays as e^(-2r/n); beyond this it is < 1e-12 of the peak
-  const steps = 200_000;
-  const dr = rMax / steps;
-  const density = new Float64Array(steps);
-  let total = 0;
+  const h = rMax / SIMPSON_STEPS;
+  const density = new Float64Array(SIMPSON_STEPS + 1);
   let peak = 0;
-  let mostLikely = 0;
-  for (let i = 0; i < steps; i++) {
-    const r = (i + 0.5) * dr;
-    const p = radialDensity(n, l, r);
+  let peakIdx = 0;
+  for (let i = 0; i <= SIMPSON_STEPS; i++) {
+    const p = radialDensity(n, l, i * h);
     density[i] = p;
-    total += p;
     if (p > peak) {
       peak = p;
-      mostLikely = r;
+      peakIdx = i;
     }
   }
 
+  const mostLikely = refinePeak(n, l, Math.max(0, (peakIdx - 1) * h), Math.min(rMax, (peakIdx + 1) * h));
+
+  let total = 0;
+  for (let i = 0; i < SIMPSON_STEPS; i += 2) {
+    total += (h / 3) * (density[i] + 4 * density[i + 1] + density[i + 2]);
+  }
+
+  const target = 0.9 * total;
   let cumulative = 0;
   let outer = rMax;
-  for (let i = 0; i < steps; i++) {
-    cumulative += density[i];
-    if (cumulative >= 0.9 * total) {
-      outer = (i + 1) * dr;
+  for (let i = 0; i < SIMPSON_STEPS; i += 2) {
+    const f0 = density[i];
+    const f1 = density[i + 1];
+    const f2 = density[i + 2];
+    const area = (h / 3) * (f0 + 4 * f1 + f2);
+    if (cumulative + area >= target) {
+      const rem = target - cumulative;
+      const half1 = (h / 12) * (5 * f0 + 8 * f1 - f2);
+      if (half1 > 0 && rem <= half1) {
+        outer = (i + rem / half1) * h;
+      } else {
+        const half2 = area - half1;
+        outer = (i + 1 + (half2 > 0 ? (rem - half1) / half2 : 0)) * h;
+      }
       break;
     }
+    cumulative += area;
   }
 
   const radii = { mostLikely, outer };

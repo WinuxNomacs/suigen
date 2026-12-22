@@ -33,6 +33,10 @@ export class ParticleManager {
   private scene: THREE.Scene;
   private labelsVisible = true;
   private selectedId: string | null = null;
+  private dirty = true;
+  private lastUpdateTime = NaN;
+  private tmpPos = new THREE.Vector3();
+  private tmpDir = new THREE.Vector3();
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -70,6 +74,7 @@ export class ParticleManager {
     }
 
     this.particles.set(id, sp);
+    this.dirty = true;
     if (id === this.selectedId) this.applySelection(sp, true);
     return data;
   }
@@ -133,6 +138,7 @@ export class ParticleManager {
       if (sp.morph) this.removeOrbitalMesh(sp.morph.from);
       if (sp.trail) sp.trail.dispose(this.scene);
       this.particles.delete(id);
+      this.dirty = true;
     }
   }
 
@@ -151,6 +157,7 @@ export class ParticleManager {
       sp.mesh.position.set(pos.x, pos.y, pos.z);
       sp.orbitalMesh?.position.copy(sp.mesh.position);
       sp.morph?.from.position.copy(sp.mesh.position);
+      this.dirty = true;
     }
   }
 
@@ -193,14 +200,18 @@ export class ParticleManager {
     sp.data.orbital = { ...orbital };
     this.attachOrbital(sp, orbital);
     setLabelText(sp.label, labelText(sp.data));
+    this.dirty = true;
   }
 
   update(time: number): void {
+    if (!this.dirty && time === this.lastUpdateTime) return;
+    this.dirty = false;
+    this.lastUpdateTime = time;
     for (const sp of this.particles.values()) {
       if (sp.trail && sp.data.type === 'photon' && sp.data.direction) {
-        const pos = new THREE.Vector3(sp.data.position.x, sp.data.position.y, sp.data.position.z);
-        const dir = new THREE.Vector3(sp.data.direction.x, sp.data.direction.y, sp.data.direction.z).normalize();
-        sp.trail.update(pos, dir, time, sp.data.energy, pos.distanceTo(sp.spawnPosition));
+        this.tmpPos.set(sp.data.position.x, sp.data.position.y, sp.data.position.z);
+        this.tmpDir.set(sp.data.direction.x, sp.data.direction.y, sp.data.direction.z).normalize();
+        sp.trail.update(this.tmpPos, this.tmpDir, time, sp.data.energy, this.tmpPos.distanceTo(sp.spawnPosition));
       }
       if (sp.morph && sp.orbitalMesh) {
         this.updateMorph(sp, sp.morph, sp.orbitalMesh, time);
@@ -288,6 +299,7 @@ export class ParticleManager {
 
   setLabelsVisible(visible: boolean): void {
     this.labelsVisible = visible;
+    this.dirty = true;
     for (const sp of this.particles.values()) {
       sp.label.visible = visible && sp.labelShown;
     }
@@ -297,5 +309,6 @@ export class ParticleManager {
     for (const [id] of this.particles) {
       this.removeParticle(id);
     }
+    this.dirty = true;
   }
 }
