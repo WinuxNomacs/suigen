@@ -413,7 +413,7 @@ export class SimulationEngine {
     if (patch.orbital !== undefined) {
       if (target.type !== 'electron' || !target.orbital) return false;
       const { n, l, m } = patch.orbital;
-      if (!Number.isInteger(n) || n < 1 || n > 4 || !Number.isInteger(l) || l < 0 || l > Math.min(1, n - 1) || !Number.isInteger(m) || Math.abs(m) > l) {
+      if (!Number.isInteger(n) || n < 1 || n > 4 || !Number.isInteger(l) || l < 0 || l > Math.min(2, n - 1) || !Number.isInteger(m) || Math.abs(m) > l) {
         return false;
       }
       clean.orbital = { n, l, m };
@@ -686,7 +686,7 @@ export class SimulationEngine {
         if (!target) break;
         let changed = false;
         if (event.orbital && target.type === 'electron' && target.orbital) {
-          this.particleManager.setOrbital(target.id, event.orbital, event.time);
+          this.particleManager.setOrbital(target.id, event.orbital);
           changed = true;
         }
         if (event.energy !== undefined && target.type === 'photon') {

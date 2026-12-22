@@ -55,8 +55,10 @@ function populateSelect(select: HTMLSelectElement, options: Array<[string, strin
   if (select.dataset?.optionsSig !== sig) {
     select.replaceChildren(...options.map(([v, l]) => h('option', { value: v }, l)));
     if (select.dataset) select.dataset.optionsSig = sig;
+    select.value = value;
+  } else if (!isFocused(select) && select.value !== value) {
+    select.value = value;
   }
-  if (!isFocused(select) && select.value !== value) select.value = value;
 }
 
 function setText(el: HTMLElement, text: string): void {
@@ -73,7 +75,7 @@ function setOptionalText(el: HTMLElement, text: string | null): void {
 const GENERAL_SIMPLIFICATIONS = [
   'No forces are simulated. Particles stay where they are placed; only photons and scripted particles move, in straight lines at constant speed.',
   'Energy levels use the hydrogen formula E = -13.598 eV / n\u00b2 (corrected for the proton\u2019s finite mass). It ignores fine structure and smaller corrections, which shift the n = 2 levels by 1 to 6 \u00d7 10\u207b\u2075 eV.',
-  'Only s and p clouds up to n = 4 are drawn. The outer surface holds 90% of the probability and the inner shell marks the most likely distance. The inner rings of the 2s, 3s, 3p, 4s and 4p clouds (radial nodes) are not drawn.',
+  'Only s, p and d clouds up to n = 4 are drawn (4f is omitted). Points are sampled from the exact hydrogen probability density |\u03c8\u2099\u2097\u2098|\u00b2 (showing radial nodes and m = \u00b11 rings), inside a faint 90% boundary sphere.',
   'An electron absorbs a photon within \u00b10.05 eV of a transition energy. Real absorption is about 100,000 times more selective: the 2p level\u2019s natural width is about 0.4 \u00b5eV.',
   'The change between clouds is drawn as a short crossfade; how long a transition really takes is not modeled.',
   'Photon wave trails are drawn in proportion to the real wavelength only between about 4 pm and 31 pm (X-rays). Ultraviolet and visible light have wavelengths hundreds to thousands of times larger than the atom and are drawn shorter; gamma rays are drawn longer.',
@@ -530,7 +532,7 @@ export class InfoPanel {
         const mSelect = h('select', { id: 'edit-orbital-m', 'aria-label': 'Magnetic quantum number m' }) as HTMLSelectElement;
         const applyOrbital = () => {
           const n = Number(nSelect.value);
-          const maxL = Math.min(1, n - 1);
+          const maxL = Math.min(2, n - 1);
           const l = Math.min(Math.max(0, Number(lSelect.value)), maxL);
           const m = Math.min(Math.max(-l, Number(mSelect.value)), l);
           const orbital: OrbitalState = { n, l, m };
@@ -623,9 +625,11 @@ export class InfoPanel {
       if (p.orbital) {
         const { n, l, m } = p.orbital;
         populateSelect(ed.nSelect, [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], String(n));
-        const lOpts: Array<[string, string]> = n === 1 ? [['0', '0 (s)']] : [['0', '0 (s)'], ['1', '1 (p)']];
+        const allL: Array<[string, string]> = [['0', '0 (s)'], ['1', '1 (p)'], ['2', '2 (d)']];
+        const lOpts = allL.slice(0, Math.min(3, n));
         populateSelect(ed.lSelect, lOpts, String(l));
-        const mOpts: Array<[string, string]> = l === 0 ? [['0', '0']] : [['-1', '-1'], ['0', '0'], ['1', '+1']];
+        const mOpts: Array<[string, string]> = [];
+        for (let mv = -l; mv <= l; mv++) mOpts.push([String(mv), mv > 0 ? `+${mv}` : String(mv)]);
         populateSelect(ed.mSelect, mOpts, String(m));
       }
     }

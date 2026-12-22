@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { hydrogenRadii } from './hydrogen';
+import { hydrogenRadii, sampleOrbitalPoints } from './hydrogen';
 import { findTransition, energyLevel } from './transitions';
 import { formatDuration, realTime, ticksAtRealTime } from './time';
 import {
@@ -28,9 +28,63 @@ describe('hydrogen cloud radii (units of a0)', () => {
     expect(hydrogenRadii(2, 0).mostLikely).toBeCloseTo(3 + Math.sqrt(5), 4); // outer 2s peak
     expect(hydrogenRadii(2, 1).mostLikely).toBeCloseTo(4, 4); // n^2 a0 when l = n - 1
     expect(hydrogenRadii(3, 1).mostLikely).toBeCloseTo(12, 4); // outer 3p peak
+    expect(hydrogenRadii(3, 2).mostLikely).toBeCloseTo(9, 4); // 3d: n^2 a0
+    expect(hydrogenRadii(4, 2).mostLikely).toBeCloseTo(14 + 2 * Math.sqrt(13), 4); // outer 4d peak
     // Analytic 1s cumulative probability: 1 - e^(-2r)(1 + 2r + 2r^2) = 0.9
     const r90 = hydrogenRadii(1, 0).outer;
     expect(1 - Math.exp(-2 * r90) * (1 + 2 * r90 + 2 * r90 * r90)).toBeCloseTo(0.9, 5);
+  });
+});
+
+describe('orbital wavefunction sampling |psi_nlm|^2', () => {
+  const stats = (n: number, l: number, m: number, count = 12000) => {
+    const { positions } = sampleOrbitalPoints(n, l, m, count);
+    const { outer } = hydrogenRadii(n, l);
+    let sumR = 0;
+    let sumCos2 = 0;
+    let inside90 = 0;
+    const radii = new Float64Array(count);
+    for (let i = 0; i < count; i++) {
+      const x = positions[i * 3];
+      const y = positions[i * 3 + 1];
+      const z = positions[i * 3 + 2];
+      const r = Math.hypot(x, y, z);
+      radii[i] = r;
+      sumR += r;
+      if (r > 0) sumCos2 += (y / r) ** 2;
+      if (r <= outer) inside90++;
+    }
+    return { meanR: sumR / count, meanCos2: sumCos2 / count, frac90: inside90 / count, radii };
+  };
+
+  it.each([
+    [1, 0, 0, 1.5, 1 / 3],
+    [2, 0, 0, 6.0, 1 / 3],
+    [2, 1, 0, 5.0, 3 / 5],     // dumbbell along y
+    [2, 1, 1, 5.0, 1 / 5],     // toroidal ring around y (m = +-1)
+    [3, 2, 0, 10.5, 11 / 21],  // 3d_0 dumbbell + equatorial torus
+    [3, 2, 2, 10.5, 1 / 7],    // 3d_{+-2} equatorial ring
+  ])('n=%i l=%i m=%i matches exact <r>, <cos^2 theta>, and 90%% radius', (n, l, m, expectedR, expectedCos2) => {
+    const s = stats(n, l, m);
+    expect(s.meanR).toBeCloseTo(expectedR, 0);
+    expect(Math.abs(s.meanR - expectedR) / expectedR).toBeLessThan(0.03);
+    expect(Math.abs(s.meanCos2 - expectedCos2)).toBeLessThan(0.02);
+    expect(Math.abs(s.frac90 - 0.9)).toBeLessThan(0.015);
+  });
+
+  it('preserves the 2s radial node at r = 2 a0', () => {
+    const { radii } = stats(2, 0, 0, 12000);
+    let inner = 0;
+    let node = 0;
+    let outer = 0;
+    for (const r of radii) {
+      if (r < 1.5) inner++;
+      else if (r >= 1.85 && r <= 2.15) node++;
+      else if (r > 2.5) outer++;
+    }
+    expect(inner).toBeGreaterThan(250);
+    expect(outer).toBeGreaterThan(9000);
+    expect(node).toBeLessThan(20);
   });
 });
 
@@ -53,8 +107,10 @@ describe('transitions', () => {
     [s1, 10.1987, { n: 2, l: 1, m: 0 }],
     [s1, 12.0874, { n: 3, l: 1, m: 0 }],
     [s1, 12.7484, { n: 4, l: 1, m: 0 }],
-    [p2, 1.8887, { n: 3, l: 0, m: 0 }],
-  ])('toolbar energy: %o + %f eV -> %o', (from, ev, to) => {
+    [p2, 1.8887, { n: 3, l: 2, m: 0 }],
+    [{ n: 3, l: 1, m: 0 }, energyLevel(4) - energyLevel(3), { n: 4, l: 2, m: 0 }],
+    [{ n: 3, l: 2, m: 0 }, energyLevel(4) - energyLevel(3), { n: 4, l: 1, m: 0 }],
+  ])('transition: %o + %f eV -> %o', (from, ev, to) => {
     expect(findTransition(from, ev)).toEqual(to);
   });
 
