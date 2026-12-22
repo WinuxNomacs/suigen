@@ -6,11 +6,10 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- **Phase 18: Bug fixes** - `L` shortcut in form fields, stale sandbox `absorb` after rewind/edit, live-updating particle inspector.
+- **Phase 19: Performance and docs hygiene** - `PhotonTrail` buffer reuse and idle skip, faster `hydrogenRadii`, README/CLAUDE.md/version alignment.
 
 **Then**
 
-- **Phase 19: Performance and docs hygiene** - `PhotonTrail` buffer reuse and idle skip, faster `hydrogenRadii`, README/CLAUDE.md/version alignment.
 - **Phase 20: Sandbox property editing and viewport ergonomics** - edit particle properties, timeline event markers and compression shading, scale bar, camera reset, label button, playback shortcuts.
 - **Phase 21: True orbital visuals, radial nodes, and `d` orbitals** - real `|ψ_{nlm}|²` clouds, radial nodes, `m = ±1` rings (8.7), `d` orbitals and `2p → 3d` transitions (8.8).
 - **Phase 22: Energy-level diagram and new teaching scenarios** - synced Grotrian diagram, Z-scaled `He⁺` levels, validated Compton `scatter` event, Balmer-alpha and stimulated emission scenarios.
@@ -295,10 +294,10 @@ Planned 2026-12-21 from the project review. Bug fixes first, then performance/do
 
 ### Phase 18: Bug fixes
 
-- [ ] **18.1 Ignore `L` shortcut while typing in inputs** ([app.ts](src/renderer/app.ts)): match the Delete/Escape `keydown` guard and ignore events whose target is `INPUT`, `TEXTAREA` or `SELECT`, so typing `l` in the Save as scenario form does not toggle 3D particle labels.
-- [ ] **18.2 Guard stale sandbox `absorb` events after rewind and edit** ([SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts)): in `processEvent('absorb')`, do nothing if the target electron no longer exists or is no longer bound (matching `ionize`, so the photon does not vanish into empty space). When a sandbox user moves or deletes an atom before a recorded sandbox `absorb` tick, check that the photon still meets the cloud (or invalidate stale recorded sandbox hits on edit) so an atom moved out of the photon's path does not still absorb it.
-- [ ] **18.3 Live-update the selected particle panel** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts)): update the displayed `x`, `y`, `z`, orbital, energy and speed fields of the selected particle inside `InfoPanel.update()` during playback and scrubbing, mutating only the value text nodes instead of rebuilding the panel DOM each frame.
-- [ ] **18.4 Tests**: engine tests for rewinding before an `absorb` then deleting or moving the atom; DOM/UI tests for `L` inside text inputs and live-updated particle coordinates.
+- [x] **18.1 Ignore `L` shortcut while typing in inputs** ([shortcuts.ts](src/renderer/ui/shortcuts.ts), [app.ts](src/renderer/app.ts)): unified `keydown` routing ignores `INPUT`, `TEXTAREA`, `SELECT` and `contentEditable` targets (plus modified `L` chords), so typing `l` in the Save as scenario form does not toggle 3D particle labels.
+- [x] **18.2 Guard stale sandbox `absorb` events after rewind and edit** ([SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts)): `absorb` and `ionize` now require both a live photon and a bound electron within cloud reach, and sandbox edits (`addUserParticle`, `addUserNeutron`, `removeUserParticle`, `moveParticles`) prune pending auto-recorded hits and their fast-forward spans so moved or deleted atoms recompute cleanly and export valid scenarios.
+- [x] **18.3 Live-update the selected particle panel** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts), [app.ts](src/renderer/app.ts)): `InfoPanel.updateParticle()` updates coordinates, spin, orbital, energy and speed in place each frame without rebuilding the panel DOM.
+- [x] **18.4 Tests**: engine tests for rewinding before an `absorb`/`ionize` then deleting or moving the atom ([SimulationEngine.test.ts](src/renderer/physics/SimulationEngine.test.ts)); unit/DOM tests for `L` inside inputs ([shortcuts.test.ts](src/renderer/ui/shortcuts.test.ts)) and live-updated particle fields ([InfoPanel.test.ts](src/renderer/ui/InfoPanel.test.ts)).
 
 ### Phase 19: Performance and docs hygiene
 
@@ -385,3 +384,4 @@ _Move finished items here with their commit hash._
 - **Phase 15 (15.1-15.5)**: `c81a2ef`. Typecheck, lint, 92 tests (ticks/real-time inverse, scenario numbers in text, validator cases, scenario and sandbox ionization, real-time motion), web build. Electron: 7 ionization checks (gallery, start state, free 7.616 eV electron with fast-forward label, km/s in the panel, sandbox 21.2 eV ionizes, simplification), plus tutorial, capture, loop, speed, timeline, phase 2 and 5 checks (65). Not run in CI: GitHub Actions disabled at the user's request.
 - **Phase 16 (16.1-16.8)**: `98e3f13`. Typecheck, lint, 116 tests, web build, `npm run package` and a launch of the packaged app. End to end: 11 desktop checks on the built main process and preload (bridge exposes only two calls and no Node; save with safe default name; My scenarios; invalid JSON, physics-invalid, oversized and markup files handled; reopen; edit in sandbox replays; form prefilled), 5 browser checks (download name, file picker open, invalid file, delete), and the 72 earlier checks. Not run in CI (GitHub Actions disabled).
 - **Phase 17 (17.1-17.6)**: `565ee62`. Typecheck, lint, 117 tests (thermal neutron wavelength and drawn cloud size in the text), web build. Electron: 8 checks that each corrected text shows in its scenario, no console errors; earlier science panel check passes. Deuteron radius from CODATA 2022 (NIST listing via mirror). Not run in CI (GitHub Actions disabled).
+- **Phase 18 (18.1-18.4)**: `c4af981` on branch `fix/phase-18-bugs`. Typecheck, lint, 126 tests (9 new: keyboard shortcuts in editable fields and modifier chords, rewind+delete/move before recorded and scripted absorption/ionization, live particle inspector updates without DOM rebuild), web build. Browser verification against Vite dev server: typing `l`/`L` in `#save-name` leaves 3D labels visible while bare `l` outside inputs toggles them; Hydrogen Ionization selected electron panel updates live across ionization and motion (`y: 0.0 -> 221500.0 -> 326875.0 fm`, `orbital` hidden, `energy`/`speed` shown), zero console errors.

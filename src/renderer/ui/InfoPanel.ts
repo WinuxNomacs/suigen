@@ -12,6 +12,28 @@ import { openScenarioFile, saveScenarioFile } from '../files';
 
 type PanelMode = 'gallery' | 'description' | 'particle';
 
+interface ParticleView {
+  id: string;
+  type: HTMLElement;
+  x: HTMLElement;
+  y: HTMLElement;
+  z: HTMLElement;
+  spin: HTMLElement;
+  orbital: HTMLElement;
+  energy: HTMLElement;
+  speed: HTMLElement;
+}
+
+function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function setOptionalText(el: HTMLElement, text: string | null): void {
+  const hide = text === null;
+  if (el.hidden !== hide) el.hidden = hide;
+  if (text !== null && el.textContent !== text) el.textContent = text;
+}
+
 // Shown with every scenario and in the sandbox. Numbers are computed; see upcoming-changes.md, Phase 1.
 const GENERAL_SIMPLIFICATIONS = [
   'No forces are simulated. Particles stay where they are placed; only photons and scripted particles move, in straight lines at constant speed.',
@@ -70,6 +92,7 @@ export class InfoPanel {
   private galleryMessage: HTMLElement | null = null; // problems from the last file opened
   private myScenarios = new MyScenarios();
   private onLeaveParticle?: () => void;
+  private particleView: ParticleView | null = null;
 
   private tutorial: Tutorial;
 
@@ -146,6 +169,7 @@ export class InfoPanel {
   private renderGallery(): void {
     this.tutorial.stop(false);
     this.mode = 'gallery';
+    this.particleView = null;
     this.currentScenario = null;
     this.inSandbox = false;
     const cards = Object.entries(getPresets()).map(([key, s]) => this.card(key, s.name, s.layman?.title ?? s.name, s.layman?.summary ?? s.description));
@@ -225,6 +249,7 @@ export class InfoPanel {
 
   private renderSandbox(): void {
     this.mode = 'description';
+    this.particleView = null;
     this.currentScenario = null;
     this.inSandbox = true;
     const back = this.backButton('back-to-gallery', '\u2190 Scenarios', () => this.renderGallery());
@@ -312,6 +337,7 @@ export class InfoPanel {
 
   private renderDescription(scenario: Scenario, isUser = false): void {
     this.mode = 'description';
+    this.particleView = null;
     this.currentScenario = scenario;
     this.currentIsUser = isUser;
     this.inSandbox = false;
@@ -382,7 +408,21 @@ export class InfoPanel {
 
   showParticle(p: ParticleData, onDelete?: () => void): void {
     this.mode = 'particle';
-    const line = (text: string) => h('p', {}, text);
+    const type = h('strong', {});
+    const view: ParticleView = {
+      id: p.id,
+      type,
+      x: h('p', {}),
+      y: h('p', {}),
+      z: h('p', {}),
+      spin: h('p', {}),
+      orbital: h('p', {}),
+      energy: h('p', {}),
+      speed: h('p', {}),
+    };
+    this.particleView = view;
+    this.syncParticleView(p);
+
     let del: HTMLElement | null = null;
     if (onDelete) {
       del = h('button', { class: 'delete-btn', id: 'delete-particle', title: 'Delete (Del)' }, 'Delete particle');
@@ -394,21 +434,41 @@ export class InfoPanel {
         this.renderCurrent();
       }),
       h('h3', {}, 'Particle'),
-      h('p', {}, h('strong', {}, p.type)),
-      line(`x: ${p.position.x.toFixed(1)} fm`),
-      line(`y: ${p.position.y.toFixed(1)} fm`),
-      line(`z: ${p.position.z.toFixed(1)} fm`),
-      line(spinText(p)),
-      p.orbital && line(`orbital: n=${p.orbital.n}, l=${p.orbital.l}, m=${p.orbital.m}`),
-      p.energy !== undefined && line(`energy: ${formatEnergy(p.energy)}`),
-      p.speed !== undefined && line(speedText(p.speed)),
+      h('p', {}, type),
+      view.x,
+      view.y,
+      view.z,
+      view.spin,
+      view.orbital,
+      view.energy,
+      view.speed,
       del,
       h('p', { class: 'hint' }, 'Drag a marker to move it (a nucleus moves with its electron clouds). Esc clears the selection.'),
     );
   }
 
+  /** Refreshes the displayed fields of the currently shown particle in place. */
+  updateParticle(p: ParticleData): void {
+    if (this.mode !== 'particle' || !this.particleView || this.particleView.id !== p.id) return;
+    this.syncParticleView(p);
+  }
+
+  private syncParticleView(p: ParticleData): void {
+    const view = this.particleView;
+    if (!view) return;
+    setText(view.type, p.type);
+    setText(view.x, `x: ${p.position.x.toFixed(1)} fm`);
+    setText(view.y, `y: ${p.position.y.toFixed(1)} fm`);
+    setText(view.z, `z: ${p.position.z.toFixed(1)} fm`);
+    setText(view.spin, spinText(p));
+    setOptionalText(view.orbital, p.orbital ? `orbital: n=${p.orbital.n}, l=${p.orbital.l}, m=${p.orbital.m}` : null);
+    setOptionalText(view.energy, p.energy !== undefined ? `energy: ${formatEnergy(p.energy)}` : null);
+    setOptionalText(view.speed, p.speed !== undefined ? speedText(p.speed) : null);
+  }
+
   clearSelection(): void {
     if (this.mode === 'particle') {
+      this.particleView = null;
       this.renderCurrent();
     }
   }
