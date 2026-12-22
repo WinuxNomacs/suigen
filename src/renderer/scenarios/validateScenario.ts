@@ -44,6 +44,10 @@ export function checkScenarioPhysics(s: Scenario): string[] {
       if (!allowed.includes(p.spin)) problems.push(`${where}: a ${p.type}'s spin projection must be ${allowed.join(' or ')}`);
     }
     if (p.type === 'photon' && p.speed !== undefined && p.speed !== 1) problems.push(`${where}: photons move at c`);
+    if (p.wavefront !== undefined) {
+      if (p.type !== 'photon') problems.push(`${where}: only photons can have a wavefront`);
+      if (p.direction) problems.push(`${where}: a wavefront photon expands in 3D and should not set a direction`);
+    }
     if (p.type !== 'photon' && p.direction && (p.speed === undefined || p.speed >= 1)) {
       problems.push(`${where}: a ${p.type} cannot move at c; give it a speed below 1 (fraction of c)`);
     }
@@ -77,7 +81,7 @@ export function checkScenarioPhysics(s: Scenario): string[] {
             orbital: e.particle.orbital,
             energy: e.particle.energy,
             direction: e.particle.direction,
-            moving: !!e.particle.direction,
+            moving: !!e.particle.direction || !!e.particle.wavefront,
             effectiveCharge: e.particle.effectiveCharge,
           });
         }
@@ -160,6 +164,9 @@ export function checkScenarioPhysics(s: Scenario): string[] {
         if (neutron.bound || proton.bound) problems.push(`${where}: only a free neutron and a free proton can form a deuteron`);
         if (!e.particle) break;
         if (e.particle.type !== 'photon') problems.push(`${where}: n + p capture emits a gamma-ray photon`);
+        if (e.particle.wavefront && e.particle.wavefront !== 'isotropic') {
+          problems.push(`${where}: unpolarized n + p capture gamma wavefront should be isotropic`);
+        }
         checkParticle(e.particle, e.time, where);
         const E = e.particle.energy;
         if (E === undefined || Math.abs(E - NP_CAPTURE_GAMMA_EV) > CAPTURE_GAMMA_TOLERANCE_EV) {
@@ -177,8 +184,17 @@ export function checkScenarioPhysics(s: Scenario): string[] {
         if (e.particle.type !== 'photon') problems.push(`${where}: an emitted particle must be a photon`);
         checkParticle(e.particle, e.time, where);
         problems.push(...checkTransition(where, electron.orbital, e.targetOrbital, e.particle.energy, 'emit', electron.effectiveCharge ?? 1));
+        if (e.particle.wavefront) {
+          const dm = Math.abs(e.targetOrbital.m - electron.orbital.m);
+          const expected = dm === 0 ? 'dipole-pi' : dm === 1 ? 'dipole-sigma' : null;
+          if (!expected) {
+            problems.push(`${where}: dipole emission requires |Delta m| <= 1 (got ${dm})`);
+          } else if (e.particle.wavefront !== expected) {
+            problems.push(`${where}: transition with |Delta m| = ${dm} expects wavefront "${expected}", got "${e.particle.wavefront}"`);
+          }
+        }
         electron.orbital = e.targetOrbital;
-        if (e.particle.id) alive.set(e.particle.id, { type: 'photon', energy: e.particle.energy, direction: e.particle.direction, moving: true });
+        if (e.particle.id) alive.set(e.particle.id, { type: 'photon', energy: e.particle.energy, direction: e.particle.direction, moving: !!e.particle.direction || !!e.particle.wavefront });
         break;
       }
       case 'scatter': {

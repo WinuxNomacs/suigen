@@ -6,7 +6,7 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- Nothing planned. Phases 1-23 are done.
+- Nothing planned. Phases 1-24 are done.
 
 **Then**
 
@@ -339,6 +339,18 @@ Absorbs earlier Later items 8.7 (`m = ±1` rings) and 8.8 (`2p → 3d` transitio
 - [x] **23.3 CI integration**: kept `npm run test:e2e` local on demand only (`CLAUDE.md` and `README.md` documented) to preserve GitHub Actions minutes.
 - **Decision (2026-12-21)**: use `@playwright/test` (pinned exact in `devDependencies`, zero impact on packaged app) and run `npm run test:e2e` locally on demand only (saves GitHub Actions minutes).
 
+## Phase 24: Expanding dipole wavefront for spontaneous emission
+
+Spontaneous atomic emission and unpolarized nuclear gamma emission do not shoot a localized bullet along one pre-chosen ray; they emit a single-photon wavepacket spreading outward in 3D according to the transition's angular probability distribution, localizing only on detection/absorption.
+
+- **Decisions (2026-12-21)**:
+  - For spontaneous atomic emission (`Photon Emission`, `Balmer-Alpha Emission`), replace the localized ray-dot with the expanding dipole wavefront only (no sample ray-dot). Stimulated emission remains directional.
+  - For nuclear capture gamma rays (`Deuterium Formation` preset and sandbox `n + p -> d + gamma`), also use an expanding spherical (`isotropic`) wavefront.
+- [x] **24.1 Wavefront schema and physics validation**: add optional `wavefront` (`'dipole-pi' | 'dipole-sigma' | 'isotropic'`) on photon particles in `types.ts`, `scenarioSchema.ts`, regenerated `scenario.schema.json`, and `validateScenario.ts` (validate photon-only and `Delta m` match on `emit`).
+- [x] **24.2 `DipoleWavefront` 3D renderer and `SimulationEngine` support**: build `src/renderer/particles/DipoleWavefront.ts` (vertex-colored translucent 3D shell + subtle concentric wave-crest rings weighted by `sin^2(theta)` for `dipole-pi`, `(1+cos^2(theta))/2` for `dipole-sigma`, uniform for `isotropic`, clickable for selection, expanding at `c` in real time); integrate into `ParticleManager` and `SimulationEngine` (duration, reverse/scrub, departure at `2 * extent`, sandbox `addUserNeutron` isotropic capture gamma).
+- [x] **24.3 Scenarios, UI text, and simplifications**: update `photon-emission.json`, `balmer-alpha.json`, `deuterium-formation.json`, `InfoPanel.ts` (`GENERAL_SIMPLIFICATIONS`, `SANDBOX_SIMPLIFICATIONS`, and particle inspector radius/wavefront readout), and `README.md`.
+- [x] **24.4 Tests and browser verification**: unit tests (`DipoleWavefront.test.ts`, `SimulationEngine.test.ts`, `scenarios.test.ts`), `typecheck`, `lint`, `web:build`, live browser visual check, and Playwright E2E checks.
+
 ## Done
 
 _Move finished items here with their commit hash._
@@ -384,3 +396,4 @@ _Move finished items here with their commit hash._
 - **Phase 21 (21.1-21.3)**: `2971d5b` on branch `feat/phase-21-orbitals`. Typecheck, lint, 148 tests (12 new across `physics.test.ts` and `OrbitalMesh.test.ts`: `<r>`, `<cos²θ>`, 90% radius, `2s` radial node, `3d`/`4d` closed forms, `2p -> 3d` / `3p -> 4d` / `3d -> 4p` transitions), web build. Browser visual verification at `127.0.0.1:5179`: confirmed `1s`, `2s` (with radial node), `2p (m = 0)` vertical dumbbell, `2p (m = +1)` equatorial toroidal ring, and `3d (m = 0)` vertical lobes + equatorial torus render immediately even while paused at `t = 0` (also fixed `setOrbital()` instant swap for `edit` events and `<select>` value sync), zero console errors.
 - **Phase 22 (22.1-22.5)**: `2b1926a` on branch `feat/phase-22-diagram-scenarios`. Typecheck, lint, 162 tests (14 new across `EnergyDiagram.test.ts` and `scenarios.test.ts`), updated `scenario.schema.json`, web build. Added synchronized SVG `EnergyDiagram`, `Z²`-scaled hydrogen-like transitions, first-class validated Compton `scatter` event, and three new presets (`Helium Ion (He⁺)`, `Balmer-Alpha Emission`, `Stimulated Emission`). Browser verification at `127.0.0.1:5179`: all 10 presets render, `He⁺` Z=2 diagram updates `1s -> 2p` on marker jump, `Balmer-Alpha` shows `3d` cloud + `average 3d lifetime` span + `n=3` active, `Stimulated Emission` yields two parallel 10.2 eV photons, and `Compton Scattering` shows the pink `scatter` marker and clean recoil, zero console errors.
 - **Phase 23 (23.1-23.3)**: `f154c8f` on branch `test/phase-23-e2e-playwright`. Installed `@playwright/test` `1.66.1` (pinned exact in `devDependencies`, local on demand via `npm run test:e2e`), added `playwright.config.ts`, `e2e/web.spec.ts`, `e2e/electron.spec.ts`, and `src/renderer/public/favicon.svg`. Verified `typecheck`, `lint` (0 errors, 0 warnings), 162/162 Vitest tests, `web:build`, and 5/5 Playwright E2E tests (4 web + 1 Electron, 9.1 s total, zero console/page errors).
+- **Phase 24 (24.1-24.4)**: `07e64ec` on branch `feat/phase-24-dipole-wavefront`. Replaced straight-line ray photons in spontaneous atomic emission (`Photon Emission`, `Balmer-Alpha`) and nuclear capture (`Deuterium Formation` and sandbox `n + p -> d + gamma`) with expanding 3D single-photon probability wavefronts (`DipoleWavefront`: `sin²θ` for `dipole-pi`, `(1+cos²θ)/2` for `dipole-sigma`, uniform for `isotropic`) with concentric crests, contour lines, live Particle panel readout, `Delta m` validation, updated `scenario.schema.json`, updated simplifications and README (`Stimulated Emission` stays directional). Verified `typecheck`, `lint` (0 errors, 0 warnings), 168/168 Vitest tests, `web:build`, 4/4 Playwright web E2E tests, and live browser visual inspection across all four presets with zero console errors.

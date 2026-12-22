@@ -1,4 +1,4 @@
-import { OrbitalState, Scenario, ScenarioEvent, SimulationState, ParticleData, ParticleType, TimeCompression, Vec3 } from '../../shared/types';
+import { OrbitalState, Scenario, ScenarioEvent, SimulationState, ParticleData, ParticleType, TimeCompression, Vec3, WavefrontMode } from '../../shared/types';
 import {
   CAPTURE_DISTANCE_FM, DEFAULT_PLAYBACK_SPEED, DEFAULT_SCENE_EXTENT_FM, ELECTRON_REST_ENERGY_EV, FS_PER_TICK,
   LIGHT_SPEED_FM_PER_TICK, NP_CAPTURE_GAMMA_EV, NUCLEON_SPACING_FM, NUCLEUS_CLUSTER_FM, SPEED_OF_LIGHT,
@@ -41,7 +41,8 @@ type ScenarioParticle = Partial<ParticleData> & { type: ParticleType };
 
 interface Motion {
   origin: Vec3;
-  direction: Vec3;
+  direction?: Vec3;
+  wavefront?: WavefrontMode;
   speed: number; // fraction of c
   spawnTime: number;
 }
@@ -263,13 +264,20 @@ export class SimulationEngine {
       if (id && !removedAt.has(id)) removedAt.set(id, e.time);
     }
     const consider = (p: ScenarioParticle | undefined, spawnTime: number) => {
-      if (!p?.direction) return;
-      const pos = p.position ?? { x: 0, y: 0, z: 0 };
-      const d = normalize(p.direction);
-      // Distance s along the path where |pos + s·d| = limit, heading outward.
-      const b = pos.x * d.x + pos.y * d.y + pos.z * d.z;
-      const disc = b * b - (pos.x * pos.x + pos.y * pos.y + pos.z * pos.z - limit * limit);
-      const s = disc >= 0 ? -b + Math.sqrt(disc) : Math.max(0, -b);
+      if (!p) return;
+      let s: number;
+      if (p.wavefront) {
+        s = limit;
+      } else if (p.direction) {
+        const pos = p.position ?? { x: 0, y: 0, z: 0 };
+        const d = normalize(p.direction);
+        // Distance s along the path where |pos + s·d| = limit, heading outward.
+        const b = pos.x * d.x + pos.y * d.y + pos.z * d.z;
+        const disc = b * b - (pos.x * pos.x + pos.y * pos.y + pos.z * pos.z - limit * limit);
+        s = disc >= 0 ? -b + Math.sqrt(disc) : Math.max(0, -b);
+      } else {
+        return;
+      }
       const exit = this.ticksAtDistance(spawnTime, p.speed ?? 1, s) + EXIT_MARGIN_TICKS;
       const removed = p.id === undefined ? undefined : removedAt.get(p.id);
       end = Math.max(end, Math.min(exit, removed ?? Infinity));
@@ -380,7 +388,7 @@ export class SimulationEngine {
         type: 'photon',
         id: `${id}g`,
         position: { ...target.p.position },
-        direction: randomDirection(), // random in reality; chosen once so replays match
+        wavefront: 'isotropic',
         energy: NP_CAPTURE_GAMMA_EV,
       },
     });
@@ -515,13 +523,18 @@ export class SimulationEngine {
 
   private moveTo(time: number): void {
     this.state.time = time;
+    const limit = 2 * this.extent;
     for (const [id, m] of this.motions) {
       const d = this.distanceAt(m, time);
-      this.particleManager.updatePosition(id, {
-        x: m.origin.x + m.direction.x * d,
-        y: m.origin.y + m.direction.y * d,
-        z: m.origin.z + m.direction.z * d,
-      });
+      if (m.wavefront) {
+        this.particleManager.updateWavefront(id, Math.max(0, d), limit);
+      } else if (m.direction) {
+        this.particleManager.updatePosition(id, {
+          x: m.origin.x + m.direction.x * d,
+          y: m.origin.y + m.direction.y * d,
+          z: m.origin.z + m.direction.z * d,
+        });
+      }
     }
   }
 
@@ -530,6 +543,14 @@ export class SimulationEngine {
   private removeDeparted(): void {
     const limit = 2 * this.extent;
     for (const [id, m] of [...this.motions]) {
+      if (m.wavefront) {
+        if (this.distanceAt(m, this.state.time) > limit) {
+          this.remove(id);
+          this.lastDepartureTime = Math.max(this.lastDepartureTime, this.state.time);
+        }
+        continue;
+      }
+      if (!m.direction) continue;
       const pos = this.particleManager.getParticle(id)?.data.position;
       if (!pos) continue;
       const outward = pos.x * m.direction.x + pos.y * m.direction.y + pos.z * m.direction.z > 0;
@@ -548,7 +569,7 @@ export class SimulationEngine {
     let best: Hit | null = null;
 
     for (const [id, m] of this.motions) {
-      if (!this.interactiveIds.has(id)) continue;
+      if (!this.interactiveIds.has(id) || !m.direction) continue;
       const photon = this.particleManager.getParticle(id)?.data;
       if (!photon || photon.type !== 'photon' || photon.energy === undefined) continue;
       if (this.events.some(e => (e.action === 'absorb' || e.action === 'ionize') && e.photonId === id)) continue;
@@ -597,7 +618,7 @@ export class SimulationEngine {
    */
   private ionizeEvent(hit: Hit & { kind: 'ionize' }): ScenarioEvent {
     const electron = this.particleManager.getParticle(hit.electronId)!.data;
-    const along = this.motions.get(hit.photonId)!.direction;
+    const along = this.motions.get(hit.photonId)!.direction!;
     let dir = randomDirection();
     const dot = dir.x * along.x + dir.y * along.y + dir.z * along.z;
     dir = normalize({ x: dir.x - dot * along.x, y: dir.y - dot * along.y, z: dir.z - dot * along.z });
@@ -641,7 +662,14 @@ export class SimulationEngine {
   private spawn(p: ScenarioParticle, time: number): ParticleData {
     const pos = p.position || { x: 0, y: 0, z: 0 };
     const data = this.particleManager.addParticle(p.type, pos, p);
-    if (p.direction) {
+    if (p.wavefront) {
+      this.motions.set(data.id, {
+        origin: { ...pos },
+        wavefront: p.wavefront,
+        speed: p.speed ?? 1,
+        spawnTime: time,
+      });
+    } else if (p.direction) {
       this.motions.set(data.id, {
         origin: { ...pos },
         direction: normalize(p.direction),

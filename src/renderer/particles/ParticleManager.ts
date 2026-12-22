@@ -4,6 +4,7 @@ import { NUCLEUS_CLUSTER_FM, ORBITAL_MORPH_TICKS } from '../../shared/constants'
 import { createParticleMesh, getMarker } from './ParticleFactory';
 import { createOrbitalMesh, orbitalRadius, setOrbitalOpacity, disposeOrbitalMesh } from './OrbitalMesh';
 import { PhotonTrail } from './PhotonTrail';
+import { DipoleWavefront } from './DipoleWavefront';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createParticleLabel, setLabelText, labelText } from './ParticleLabels';
 
@@ -20,6 +21,7 @@ interface SceneParticle {
   orbitalMesh?: THREE.Object3D;
   morph?: OrbitalMorph;
   trail?: PhotonTrail;
+  wavefront?: DipoleWavefront;
   spawnPosition: THREE.Vector3;
   label: CSS2DObject;
   /** False when another particle's label speaks for this one (nucleons merged into "nucleus"). */
@@ -70,7 +72,14 @@ export class ParticleManager {
     }
 
     if (type === 'photon') {
-      sp.trail = new PhotonTrail(this.scene);
+      if (data.wavefront) {
+        const marker = getMarker(mesh);
+        if (marker) marker.visible = false;
+        (mesh.material as THREE.Material).visible = false;
+        sp.wavefront = new DipoleWavefront(this.scene, data.wavefront, id, mesh.position);
+      } else {
+        sp.trail = new PhotonTrail(this.scene);
+      }
     }
 
     this.particles.set(id, sp);
@@ -92,6 +101,7 @@ export class ParticleManager {
 
   private applySelection(sp: SceneParticle, on: boolean): void {
     sp.label.element.classList.toggle('selected', on);
+    sp.wavefront?.setSelected(on);
     const marker = getMarker(sp.mesh);
     if (marker) {
       marker.userData.baseScale ??= marker.scale.x;
@@ -137,6 +147,7 @@ export class ParticleManager {
       if (sp.orbitalMesh) this.removeOrbitalMesh(sp.orbitalMesh);
       if (sp.morph) this.removeOrbitalMesh(sp.morph.from);
       if (sp.trail) sp.trail.dispose(this.scene);
+      if (sp.wavefront) sp.wavefront.dispose(this.scene);
       this.particles.delete(id);
       this.dirty = true;
     }
@@ -157,8 +168,18 @@ export class ParticleManager {
       sp.mesh.position.set(pos.x, pos.y, pos.z);
       sp.orbitalMesh?.position.copy(sp.mesh.position);
       sp.morph?.from.position.copy(sp.mesh.position);
+      sp.wavefront?.group.position.copy(sp.mesh.position);
       this.dirty = true;
     }
+  }
+
+  updateWavefront(id: string, radius: number, maxRadius: number): void {
+    const sp = this.particles.get(id);
+    if (!sp?.wavefront) return;
+    sp.data.wavefrontRadius = radius;
+    sp.wavefront.update(radius, maxRadius, sp.data.energy);
+    sp.label.position.set(radius, 0, 0);
+    this.dirty = true;
   }
 
   getMeshById(id: string): THREE.Mesh | undefined {
@@ -182,6 +203,15 @@ export class ParticleManager {
       if (sp.orbitalMesh) clouds.push(sp.orbitalMesh);
     }
     return clouds;
+  }
+
+  /** Expanding photon wavefronts, checked after markers and electron clouds so inner atoms stay clickable. */
+  getWavefronts(): THREE.Object3D[] {
+    const fronts: THREE.Object3D[] = [];
+    for (const sp of this.particles.values()) {
+      if (sp.wavefront && sp.wavefront.group.visible) fronts.push(sp.wavefront.pickMesh);
+    }
+    return fronts;
   }
 
   // Crossfade the old orbital cloud into the new one when `startTime` is given; otherwise swap immediately (edits).
@@ -215,6 +245,9 @@ export class ParticleManager {
     if (!sp) return;
     sp.data.energy = energy;
     setLabelText(sp.label, labelText(sp.data));
+    if (sp.wavefront && sp.data.wavefrontRadius !== undefined) {
+      sp.wavefront.update(sp.data.wavefrontRadius, sp.wavefront.getMaxRadius(), energy);
+    }
     this.dirty = true;
   }
 

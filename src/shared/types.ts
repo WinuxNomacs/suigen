@@ -1,5 +1,7 @@
 export type ParticleType = 'electron' | 'proton' | 'neutron' | 'photon';
 
+export type WavefrontMode = 'dipole-pi' | 'dipole-sigma' | 'isotropic';
+
 export interface Vec3 {
   x: number;
   y: number;
@@ -27,6 +29,10 @@ export interface ParticleData {
   energy?: number;
   /** Effective nuclear charge seen by an electron; cloud sizes scale as 1/Z. Defaults to 1. */
   effectiveCharge?: number;
+  /** Expanding single-photon probability wavefront instead of a directional ray (spontaneous/nuclear emission). */
+  wavefront?: WavefrontMode;
+  /** Current radius in fm of an expanding wavefront photon (computed at runtime, not saved). */
+  wavefrontRadius?: number;
 }
 
 export interface ScenarioEvent {

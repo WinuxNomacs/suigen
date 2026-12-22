@@ -216,6 +216,15 @@
           "effectiveCharge": {
             "type": "number",
             "exclusiveMinimum": 0
+          },
+          "wavefront": {
+            "type": "string",
+            "enum": [
+              "dipole-pi",
+              "dipole-sigma",
+              "isotropic"
+            ],
+            "description": "Expanding single-photon probability wavefront: dipole-pi (sin^2 theta, Delta m = 0), dipole-sigma ((1+cos^2 theta)/2, Delta m = +-1), or isotropic (uniform sphere)"
           }
         },
         "required": [
@@ -360,6 +369,15 @@
                   "effectiveCharge": {
                     "type": "number",
                     "exclusiveMinimum": 0
+                  },
+                  "wavefront": {
+                    "type": "string",
+                    "enum": [
+                      "dipole-pi",
+                      "dipole-sigma",
+                      "isotropic"
+                    ],
+                    "description": "Expanding single-photon probability wavefront: dipole-pi (sin^2 theta, Delta m = 0), dipole-sigma ((1+cos^2 theta)/2, Delta m = +-1), or isotropic (uniform sphere)"
                   }
                 },
                 "required": [
@@ -590,6 +608,15 @@
                   "effectiveCharge": {
                     "type": "number",
                     "exclusiveMinimum": 0
+                  },
+                  "wavefront": {
+                    "type": "string",
+                    "enum": [
+                      "dipole-pi",
+                      "dipole-sigma",
+                      "isotropic"
+                    ],
+                    "description": "Expanding single-photon probability wavefront: dipole-pi (sin^2 theta, Delta m = 0), dipole-sigma ((1+cos^2 theta)/2, Delta m = +-1), or isotropic (uniform sphere)"
                   }
                 },
                 "required": [
@@ -871,6 +898,15 @@
                   "effectiveCharge": {
                     "type": "number",
                     "exclusiveMinimum": 0
+                  },
+                  "wavefront": {
+                    "type": "string",
+                    "enum": [
+                      "dipole-pi",
+                      "dipole-sigma",
+                      "isotropic"
+                    ],
+                    "description": "Expanding single-photon probability wavefront: dipole-pi (sin^2 theta, Delta m = 0), dipole-sigma ((1+cos^2 theta)/2, Delta m = +-1), or isotropic (uniform sphere)"
                   }
                 },
                 "required": [
@@ -1027,6 +1063,15 @@
                   "effectiveCharge": {
                     "type": "number",
                     "exclusiveMinimum": 0
+                  },
+                  "wavefront": {
+                    "type": "string",
+                    "enum": [
+                      "dipole-pi",
+                      "dipole-sigma",
+                      "isotropic"
+                    ],
+                    "description": "Expanding single-photon probability wavefront: dipole-pi (sin^2 theta, Delta m = 0), dipole-sigma ((1+cos^2 theta)/2, Delta m = +-1), or isotropic (uniform sphere)"
                   }
                 },
                 "required": [
@@ -1182,6 +1227,15 @@
                   "effectiveCharge": {
                     "type": "number",
                     "exclusiveMinimum": 0
+                  },
+                  "wavefront": {
+                    "type": "string",
+                    "enum": [
+                      "dipole-pi",
+                      "dipole-sigma",
+                      "isotropic"
+                    ],
+                    "description": "Expanding single-photon probability wavefront: dipole-pi (sin^2 theta, Delta m = 0), dipole-sigma ((1+cos^2 theta)/2, Delta m = +-1), or isotropic (uniform sphere)"
                   }
                 },
                 "required": [
@@ -1310,6 +1364,15 @@
                   "effectiveCharge": {
                     "type": "number",
                     "exclusiveMinimum": 0
+                  },
+                  "wavefront": {
+                    "type": "string",
+                    "enum": [
+                      "dipole-pi",
+                      "dipole-sigma",
+                      "isotropic"
+                    ],
+                    "description": "Expanding single-photon probability wavefront: dipole-pi (sin^2 theta, Delta m = 0), dipole-sigma ((1+cos^2 theta)/2, Delta m = +-1), or isotropic (uniform sphere)"
                   }
                 },
                 "required": [

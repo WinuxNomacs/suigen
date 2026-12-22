@@ -10,6 +10,10 @@ const orbital = z
 
 const particleType = z.enum(['electron', 'proton', 'neutron', 'photon']);
 
+const wavefrontMode = z.enum(['dipole-pi', 'dipole-sigma', 'isotropic']).describe(
+  'Expanding single-photon probability wavefront: dipole-pi (sin^2 theta, Delta m = 0), dipole-sigma ((1+cos^2 theta)/2, Delta m = +-1), or isotropic (uniform sphere)',
+);
+
 const particle = z.strictObject({
   id: z.string().min(1).optional(),
   type: particleType,
@@ -21,6 +25,7 @@ const particle = z.strictObject({
   speed: z.number().gt(0).max(1).optional().describe('Speed as a fraction of the speed of light'),
   energy: z.number().positive().optional().describe('Photon energy or kinetic energy, in eV'),
   effectiveCharge: z.number().positive().optional(),
+  wavefront: wavefrontMode.optional(),
 });
 
 const ticks = z.number().min(0).describe('Animation ticks (see physics/time.ts)');

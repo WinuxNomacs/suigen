@@ -25,6 +25,10 @@ export class FakeParticleManager {
     const p = this.particles.get(id);
     if (p) p.data.position = { ...pos };
   }
+  updateWavefront(id: string, radius: number): void {
+    const p = this.particles.get(id);
+    if (p) p.data.wavefrontRadius = radius;
+  }
   setOrbital(id: string, orbital: OrbitalState): void {
     const p = this.particles.get(id);
     if (p) p.data.orbital = { ...orbital };
@@ -54,6 +58,8 @@ export class FakeParticleManager {
           orbital: p.orbital,
           energy: p.energy,
           spin: p.spin,
+          wavefront: p.wavefront,
+          wavefrontRadius: p.wavefrontRadius === undefined ? undefined : Math.round(p.wavefrontRadius),
         }))
         .sort((a, b) => a.id.localeCompare(b.id)),
     );

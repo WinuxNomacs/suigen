@@ -350,9 +350,10 @@ viewport.addEventListener('click', (event) => {
     return;
   }
 
-  // Markers take priority over clouds, so the nucleus can be picked inside an electron cloud.
+  // Markers take priority over clouds, and clouds over expanding wavefronts, so inner atoms stay clickable.
   const hits = raycaster.intersectObjects(particleManager.getMarkers(), false);
   if (hits.length === 0) hits.push(...raycaster.intersectObjects(particleManager.getClouds(), true));
+  if (hits.length === 0) hits.push(...raycaster.intersectObjects(particleManager.getWavefronts(), false));
   const id = hits.length > 0 ? particleIdOf(hits[0].object) : undefined;
   if (id && particleManager.getParticle(id)) {
     select(id);
