@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { DipoleWavefront } from '../particles/DipoleWavefront';
 import { ReactionEffectKind } from './reactionChains';
+import { makeScaleLabel } from './ScaleBands';
 
 const CYCLE_SEC = 3.2;
 
@@ -96,6 +98,8 @@ export class ReactionOverlay {
   readonly group: THREE.Group;
   private effect: ReactionEffectKind | null = null;
   private effectGroup: THREE.Group | null = null;
+  private labels: CSS2DObject[] = [];
+  private labelsVisible = true;
   private dipole: DipoleWavefront | null = null;
   private animator: ((phase: number) => void) | null = null;
   private elapsed = 0;
@@ -107,6 +111,19 @@ export class ReactionOverlay {
 
   getEffect(): ReactionEffectKind | null {
     return this.effect;
+  }
+
+  setLabelsVisible(visible: boolean): void {
+    this.labelsVisible = visible;
+    for (const l of this.labels) l.visible = visible;
+  }
+
+  private addLabel(parent: THREE.Object3D, text: string, x: number, y: number, z: number): void {
+    const label = makeScaleLabel(text, x, y, z, 'scale-label-reaction');
+    if (!label) return;
+    label.visible = this.labelsVisible;
+    parent.add(label);
+    this.labels.push(label);
   }
 
   setEffect(effect: ReactionEffectKind | null): void {
@@ -131,6 +148,11 @@ export class ReactionOverlay {
   }
 
   private clearCurrent(): void {
+    for (const label of this.labels) {
+      label.parent?.remove(label);
+      label.element.remove();
+    }
+    this.labels.length = 0;
     if (this.dipole && this.effectGroup) {
       this.dipole.dispose(this.effectGroup as unknown as THREE.Scene);
       this.dipole = null;
@@ -155,6 +177,7 @@ export class ReactionOverlay {
         r2.position.set(0, 0, 16);
         core.position.set(0, 0, 16);
         g.add(r1, r2, core);
+        this.addLabel(core, '\u2074\u2070K decay flash', 0, -14, 0);
         return (p) => {
           r1.scale.setScalar(0.6 + p * 3.0);
           (r1.material as THREE.LineBasicMaterial).opacity = (1 - p) * 0.85;
@@ -172,6 +195,7 @@ export class ReactionOverlay {
         orb.position.copy(target);
         ring.position.copy(target);
         g.add(orb, ring);
+        this.addLabel(orb, '\u2074\u2070K\u207a ion', 0, 14, 0);
         return (p) => {
           ring.scale.setScalar(0.7 + p * 2.4);
           (ring.material as THREE.LineBasicMaterial).opacity = (1 - p) * 0.85;
@@ -186,6 +210,7 @@ export class ReactionOverlay {
         const betaTrack = makeTrack(betaStart, betaEnd, 0x55aaff, 0.6);
         const betaOrb = makeOrb(4.5, 0x66ccff, 0.95);
         g.add(shell, betaTrack, betaOrb);
+        this.addLabel(betaOrb, '\u03b2\u207b electron', 0, 10, 0);
         return (p) => {
           const emit = p > 0.3 ? (p - 0.3) / 0.7 : 0;
           shell.scale.setScalar(1 + 0.35 * Math.sin(p * Math.PI * 2));
@@ -206,6 +231,8 @@ export class ReactionOverlay {
         const eOrb = makeOrb(5.2, 0x55bbff, 0.95);
         const nuOrb = makeOrb(3.8, 0x99ffee, 0.75);
         g.add(core, eTrack, nuTrack, eOrb, nuOrb);
+        this.addLabel(eOrb, '\u03b2\u207b e\u207b (\u2264 1.31 MeV)', 0, 11, 0);
+        this.addLabel(nuOrb, 'anti-\u03bd\u2091', 0, -11, 0);
         return (p) => {
           const decayed = p >= 0.3;
           const u = decayed ? (p - 0.3) / 0.7 : 0;
@@ -232,6 +259,9 @@ export class ReactionOverlay {
         const eOrb = makeOrb(4.5, 0x55bbff, 0.95);
         const nuOrb = makeOrb(3.4, 0x99ffee, 0.8);
         g.add(quarkFlash, wWave, eTrack, nuTrack, eOrb, nuOrb);
+        this.addLabel(g, 'virtual W\u207b*', 18, 22, 10);
+        this.addLabel(eOrb, '\u03b2\u207b e\u207b', 0, 10, 0);
+        this.addLabel(nuOrb, 'anti-\u03bd\u2091', 0, -10, 0);
         return (p) => {
           const flipped = p >= 0.25;
           const postW = p >= 0.45;
@@ -269,6 +299,11 @@ export class ReactionOverlay {
         const eOrb = makeOrb(4.2, 0x55bbff, 0.95);
         const nuOrb = makeOrb(3.2, 0x99ffee, 0.8);
         g.add(dTrack, uTrack, wWave, eTrack, nuTrack, dOrb, uOrb, wOrb, eOrb, nuOrb);
+        this.addLabel(g, 'd quark (in)', -52, 12, 0);
+        this.addLabel(g, 'u quark (out)', 52, -32, 0);
+        this.addLabel(g, 'virtual W\u207b* (2.45 am)', 18, 30, 0);
+        this.addLabel(eOrb, 'e\u207b', 0, 10, 0);
+        this.addLabel(nuOrb, 'anti-\u03bd\u2091', 0, -10, 0);
 
         return (p) => {
           // Stage A (0..0.33): d arrives at v1. Stage B (0.33..0.55): u leaves + W-* bridges v1->v2. Stage C (0.55..1): e- & anti-nu_e depart.
@@ -300,6 +335,7 @@ export class ReactionOverlay {
         const splash = makeRing(8, 0xdd99ff, 0.85);
         splash.position.copy(to);
         g.add(beam, photon, splash);
+        this.addLabel(photon, '280 nm UVB (4.43 eV)', 0, 12, 0);
         return (p) => {
           const hit = p >= 0.55;
           const travel = Math.min(1, p / 0.55);
@@ -319,6 +355,7 @@ export class ReactionOverlay {
         const photon = makeOrb(5, 0xdd99ff, 0.95);
         const glow = makeOrb(22, 0xaa66ff, 0.35);
         g.add(beam, photon, glow);
+        this.addLabel(photon, '280 nm UV photon', 0, 12, 0);
         return (p) => {
           const hit = p >= 0.55;
           photon.visible = !hit;
@@ -338,6 +375,7 @@ export class ReactionOverlay {
         const excite = makeOrb(16, 0xff77dd, 0.55);
         excite.position.copy(target);
         g.add(beam, photon, excite);
+        this.addLabel(excite, 'DNA base \u03c0\u2192\u03c0* excitation', 0, 22, 0);
         return (p) => {
           const hit = p >= 0.5;
           photon.visible = !hit;
@@ -356,6 +394,8 @@ export class ReactionOverlay {
         const photon = makeOrb(4.6, 0xdd99ff, 0.95);
         this.dipole = new DipoleWavefront(g as unknown as THREE.Scene, 'dipole-pi', 'scale-dipole', origin);
         g.add(beam, photon);
+        this.addLabel(photon, 'UV excitation', 0, 12, 0);
+        this.addLabel(g, 'dipole wave (sin\u00b2\u03b8)', 76, -12, 0);
         return (p) => {
           const emit = p >= 0.35;
           photon.visible = !emit;

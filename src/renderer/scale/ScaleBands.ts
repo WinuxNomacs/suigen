@@ -1,13 +1,65 @@
 import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createOrbitalMesh, disposeOrbitalMesh, orbitalRadius } from '../particles/OrbitalMesh';
 import { ScaleBandId } from './scaleModel';
 
 export interface BuiltScaleBand {
   id: ScaleBandId;
   group: THREE.Group;
+  labels: CSS2DObject[];
   /** Optional subtle living animation driven by elapsed seconds. */
   animate?: (elapsedSec: number) => void;
   dispose: () => void;
+}
+
+export interface FieldRippleSource {
+  x: number;
+  z: number;
+  amplitude: number;
+  k: number;
+  omega: number;
+  decay: number;
+  phase: number;
+}
+
+/**
+ * Creates a DOM-backed 3D label inside a Scale Explorer band (returns null in headless Node tests).
+ */
+export function makeScaleLabel(text: string, x: number, y: number, z: number, extraClass = ''): CSS2DObject | null {
+  if (typeof document === 'undefined') return null;
+  const div = document.createElement('div');
+  div.className = `particle-label scale-label ${extraClass}`.trim();
+  div.textContent = text;
+  const obj = new CSS2DObject(div);
+  obj.position.set(x, y, z);
+  return obj;
+}
+
+/**
+ * Slow braided 3-body orbit for the 3 valence quarks inside a confined nucleon (period ~15 s).
+ * Each harmonic sums identically to zero across k = 0, 1, 2 (phases spaced by 2*pi/3), keeping
+ * the nucleon's center of mass fixed at (0, 0, 0).
+ */
+export function threeBodyQuarkPosition(index: 0 | 1 | 2, t: number): { x: number; y: number; z: number } {
+  const phi = t * 0.42 + (index * Math.PI * 2) / 3;
+  return {
+    x: 34 * Math.sin(phi) + 15 * Math.sin(2 * phi),
+    y: 26 * Math.cos(phi) - 12 * Math.cos(2 * phi),
+    z: 24 * Math.sin(phi + 0.85) + 11 * Math.cos(2 * phi - 0.55),
+  };
+}
+
+/**
+ * Superposition of outgoing circular ripples on the quantum field / spacetime foam emanating
+ * from each quantized fermion's live (x, z) position.
+ */
+export function fermionFieldHeight(x: number, z: number, sources: readonly FieldRippleSource[], t: number): number {
+  let y = 0;
+  for (const s of sources) {
+    const r = Math.hypot(x - s.x, z - s.z);
+    y += s.amplitude * Math.cos(s.k * r - s.omega * t + s.phase) * Math.exp(-s.decay * r);
+  }
+  return y;
 }
 
 let softDotTexture: THREE.Texture | undefined;
@@ -56,6 +108,31 @@ export function setBandScale(group: THREE.Object3D, scale: number): void {
       obj.material.size = base * scale;
     }
   });
+}
+
+/** Shows/crossfades a band's 3D labels only when that band is clearly in focus. */
+export function setBandLabelsVisible(band: BuiltScaleBand, labelsEnabled: boolean, opacityFactor: number): void {
+  const show = labelsEnabled && opacityFactor > 0.35;
+  const cssOpacity = show ? Math.min(1, (opacityFactor - 0.35) / 0.45).toFixed(2) : '0';
+  for (const label of band.labels) {
+    label.visible = show;
+    label.element.style.opacity = cssOpacity;
+  }
+}
+
+function disposeLabels(labels: CSS2DObject[]): void {
+  for (const label of labels) {
+    label.parent?.remove(label);
+    label.element.remove();
+  }
+  labels.length = 0;
+}
+
+function attachLabel(parent: THREE.Object3D, labels: CSS2DObject[], text: string, x: number, y: number, z: number, extraClass = ''): void {
+  const label = makeScaleLabel(text, x, y, z, extraClass);
+  if (!label) return;
+  parent.add(label);
+  labels.push(label);
 }
 
 /** Scales every material's opacity inside a band group relative to its recorded baseOpacity. */
@@ -140,6 +217,7 @@ function mulberry32(seed: number): () => number {
 /** Band 1 (10^-1 m): Stylized translucent wireframe human hand centered on the palm zoom target. */
 function buildHandBand(): BuiltScaleBand {
   const group = new THREE.Group();
+  const labels: CSS2DObject[] = [];
   const hand = new THREE.Group();
   // Slight natural tilt so the palm faces the default isometric camera cleanly.
   hand.rotation.set(-0.22, 0.35, 0.08);
@@ -207,21 +285,29 @@ function buildHandBand(): BuiltScaleBand {
   reticle.add(circleLine(5.5, 0xffdd66, 0.85));
   hand.add(reticle);
 
+  attachLabel(hand, labels, 'human hand (~10 cm)', 0, 96, 0);
+  attachLabel(hand, labels, 'skin zoom target (epidermis)', 24, -4, 18, 'scale-label-accent');
+
   recordBaseOpacities(group);
   return {
     id: 'hand',
     group,
+    labels,
     animate: (t) => {
       const pulse = 1 + 0.08 * Math.sin(t * 2.2);
       reticle.scale.setScalar(pulse);
     },
-    dispose: () => disposeObjectTree(group),
+    dispose: () => {
+      disposeLabels(labels);
+      disposeObjectTree(group);
+    },
   };
 }
 
 /** Band 2 (10^-5 m): Eukaryotic skin cell with lipid membrane, mitochondria, K+ ions, and nucleus. */
 function buildCellBand(): BuiltScaleBand {
   const group = new THREE.Group();
+  const labels: CSS2DObject[] = [];
   const rng = mulberry32(2502);
 
   // Outer lipid membrane + subtle geodesic mesh.
@@ -260,6 +346,7 @@ function buildCellBand(): BuiltScaleBand {
 
   // Representative mitochondria capsules in the cytoplasm (r ~ 54-76).
   const mitoGeo = new THREE.CapsuleGeometry(5.5, 13, 5, 10);
+  let labeledMitoPos: THREE.Vector3 | null = null;
   for (let i = 0; i < 9; i++) {
     const theta = rng() * Math.PI * 2;
     const cosPhi = 2 * rng() - 1;
@@ -269,6 +356,7 @@ function buildCellBand(): BuiltScaleBand {
     m.position.set(r * sinPhi * Math.cos(theta), r * cosPhi, r * sinPhi * Math.sin(theta));
     m.rotation.set(rng() * Math.PI, rng() * Math.PI, rng() * Math.PI);
     group.add(m);
+    if (i === 0) labeledMitoPos = m.position.clone();
   }
 
   // Dissolved cytoplasmic K+ ion cloud.
@@ -297,20 +385,30 @@ function buildCellBand(): BuiltScaleBand {
     blending: THREE.AdditiveBlending,
   })));
 
+  attachLabel(group, labels, 'lipid membrane (~10 \u00b5m)', 0, 96, 0);
+  attachLabel(group, labels, 'cell nucleus (DNA chromatin)', 0, 38, 0, 'scale-label-accent');
+  if (labeledMitoPos) attachLabel(group, labels, 'mitochondrion', labeledMitoPos.x, labeledMitoPos.y + 12, labeledMitoPos.z);
+  attachLabel(group, labels, 'cytoplasmic K\u207a ions', -58, -44, 24);
+
   recordBaseOpacities(group);
   return {
     id: 'cell',
     group,
+    labels,
     animate: (t) => {
       group.rotation.y = t * 0.08;
     },
-    dispose: () => disposeObjectTree(group),
+    dispose: () => {
+      disposeLabels(labels);
+      disposeObjectTree(group);
+    },
   };
 }
 
 /** Band 3 (10^-9 m): Central hydrated K+ ion (6 oriented H2O molecules) flanked by a DNA double helix. */
 function buildMoleculeBand(): BuiltScaleBand {
   const group = new THREE.Group();
+  const labels: CSS2DObject[] = [];
 
   // Central K+ ion right at (0, 0, 0).
   const hydration = new THREE.Group();
@@ -413,22 +511,31 @@ function buildMoleculeBand(): BuiltScaleBand {
   addLine(rungs, 0xffdd66, 0.55, true);
   group.add(dna);
 
+  attachLabel(hydration, labels, 'K\u207a ion', 0, -16, 0, 'scale-label-accent');
+  attachLabel(hydration, labels, 'hydration shell (6 H\u2082O)', 0, 48, 0);
+  attachLabel(dna, labels, 'DNA double helix (2.0 nm)', 0, 80, 0);
+
   recordBaseOpacities(group);
   return {
     id: 'molecule',
     group,
+    labels,
     animate: (t) => {
       hydration.rotation.y = t * 0.25;
       hydration.rotation.x = Math.sin(t * 0.4) * 0.12;
       dna.rotation.y = -t * 0.2;
     },
-    dispose: () => disposeObjectTree(group),
+    dispose: () => {
+      disposeLabels(labels);
+      disposeObjectTree(group);
+    },
   };
 }
 
 /** Band 4 (10^-10 m): Single atom directly reusing Suigen's exact |psi_{nlm}|^2 OrbitalMesh. */
 function buildAtomBand(): BuiltScaleBand {
   const group = new THREE.Group();
+  const labels: CSS2DObject[] = [];
   const outerFm = orbitalRadius({ n: 2, l: 1, m: 0 }); // 422,800 fm
   const fmToLocal = 88 / outerFm;
 
@@ -449,14 +556,20 @@ function buildAtomBand(): BuiltScaleBand {
   // Enlarged central nuclear marker (noted in Simplifications).
   group.add(new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 12), solidLitMat(0xff4444, 0xff2222, 0.95)));
 
+  attachLabel(group, labels, '2p electron cloud (|\u03c8|\u00b2)', 0, 92, 0);
+  attachLabel(group, labels, '1s core cloud', -36, -24, 0);
+  attachLabel(group, labels, 'nucleus (enlarged)', 18, -6, 0, 'scale-label-accent');
+
   recordBaseOpacities(group);
   return {
     id: 'atom',
     group,
+    labels,
     animate: (t) => {
       p2.rotation.y = t * 0.15;
     },
     dispose: () => {
+      disposeLabels(labels);
       disposeOrbitalMesh(p2);
       disposeOrbitalMesh(s1);
       group.remove(p2, s1);
@@ -468,6 +581,7 @@ function buildAtomBand(): BuiltScaleBand {
 /** Band 5 (10^-14.5 m): Atomic nucleus (40K: 19 protons + 21 neutrons) packed around a central neutron. */
 function buildNucleusBand(): BuiltScaleBand {
   const group = new THREE.Group();
+  const labels: CSS2DObject[] = [];
   const nucleonGeo = new THREE.SphereGeometry(9.2, 16, 12);
   const pMat = solidLitMat(0xff4444, 0x991111, 0.94);
   const nMat = solidLitMat(0x99a4b4, 0x334055, 0.94);
@@ -530,23 +644,31 @@ function buildNucleusBand(): BuiltScaleBand {
   // Soft nuclear-potential halo.
   group.add(new THREE.Mesh(new THREE.SphereGeometry(52, 28, 20), translucentMat(0xff6655, 0.08)));
 
+  attachLabel(group, labels, '\u2074\u2070K nucleus (19 p, 21 n, R ~ 4.1 fm)', 0, 58, 0);
+  attachLabel(group, labels, 'strong-force potential halo', 44, -36, 0);
+
   pMat.dispose();
   nMat.dispose();
   recordBaseOpacities(group);
   return {
     id: 'nucleus',
     group,
+    labels,
     animate: (t) => {
       group.rotation.y = t * 0.18;
       group.rotation.x = Math.sin(t * 0.25) * 0.15;
     },
-    dispose: () => disposeObjectTree(group),
+    dispose: () => {
+      disposeLabels(labels);
+      disposeObjectTree(group);
+    },
   };
 }
 
-/** Band 6 (10^-15.5 m): Inside a confined neutron (u, d, d valence quarks + QCD gluon cloud & flux tubes). */
+/** Band 6 (10^-15.5 m): Inside a confined neutron (u, d, d valence quarks in 3-body orbit + QCD gluon sea). */
 function buildNucleonBand(): BuiltScaleBand {
   const group = new THREE.Group();
+  const labels: CSS2DObject[] = [];
   const rng = mulberry32(2506);
 
   // Confining QCD boundary shell + 1,400-point gluon/virtual-sea density cloud.
@@ -585,24 +707,29 @@ function buildNucleonBand(): BuiltScaleBand {
     blending: THREE.AdditiveBlending,
   })));
 
-  // Three valence quarks (neutron: d at origin/center, plus d and u orbiting inside; R/G/B QCD color charge).
-  const quarkSpecs: ReadonlyArray<{ base: THREE.Vector3; color: number }> = [
-    { base: new THREE.Vector3(0, 0, 0), color: 0x44dd77 },     // green d quark (zoom target)
-    { base: new THREE.Vector3(34, 24, -14), color: 0xff5555 }, // red u quark
-    { base: new THREE.Vector3(-32, -22, 18), color: 0x4499ff }, // blue d quark
+  // Three valence quarks (neutron: d, u, d; R/G/B QCD color charge) in a slow 3-body orbit.
+  const quarkSpecs: ReadonlyArray<{ color: number; label: string }> = [
+    { color: 0x44dd77, label: 'd quark (green)' },
+    { color: 0xff5555, label: 'u quark (red)' },
+    { color: 0x4499ff, label: 'd quark (blue)' },
   ];
   const qGeo = new THREE.SphereGeometry(7.2, 20, 16);
   const qGlowGeo = new THREE.SphereGeometry(14, 16, 12);
-  const quarks = quarkSpecs.map(spec => {
+  const quarks = quarkSpecs.map((spec, idx) => {
     const qGroup = new THREE.Group();
-    qGroup.position.copy(spec.base);
+    const p0 = threeBodyQuarkPosition(idx as 0 | 1 | 2, 0);
+    qGroup.position.set(p0.x, p0.y, p0.z);
     qGroup.add(new THREE.Mesh(qGeo, solidLitMat(spec.color, spec.color, 0.96)));
     qGroup.add(new THREE.Mesh(qGlowGeo, translucentMat(spec.color, 0.22)));
+    attachLabel(qGroup, labels, spec.label, 0, 15, 0, 'scale-label-accent');
     group.add(qGroup);
-    return { group: qGroup, base: spec.base };
+    return qGroup;
   });
 
-  // 3 animated coiled gluon flux tubes connecting the valence quarks.
+  attachLabel(group, labels, 'QCD gluon & virtual quark sea (~99% mass)', 0, 88, 0);
+  attachLabel(group, labels, 'gluon flux tubes', 0, -86, 0);
+
+  // 3 animated coiled gluon flux tubes stretching between the three orbiting valence quarks.
   const fluxSegments = 48;
   const pairs: ReadonlyArray<[number, number]> = [[0, 1], [1, 2], [2, 0]];
   const fluxLines = pairs.map(() => {
@@ -620,29 +747,21 @@ function buildNucleonBand(): BuiltScaleBand {
     return { geo, arr };
   });
 
-  const updateFlux = (t: number) => {
-    // Keep quark 0 gently oscillating near (0,0,0), quarks 1 & 2 dynamically exchanging momentum.
-    quarks[0].group.position.set(Math.sin(t * 2.1) * 3, Math.cos(t * 1.7) * 3, Math.sin(t * 1.3) * 3);
-    quarks[1].group.position.set(
-      quarks[1].base.x + Math.cos(t * 1.8) * 6,
-      quarks[1].base.y + Math.sin(t * 2.3) * 5,
-      quarks[1].base.z + Math.sin(t * 1.5) * 6,
-    );
-    quarks[2].group.position.set(
-      quarks[2].base.x + Math.sin(t * 1.9) * 6,
-      quarks[2].base.y + Math.cos(t * 2.0) * 5,
-      quarks[2].base.z + Math.cos(t * 1.4) * 6,
-    );
+  const tmpA = new THREE.Vector3();
+  const tmpB = new THREE.Vector3();
+  const axis = new THREE.Vector3();
+  const perp1 = new THREE.Vector3();
+  const perp2 = new THREE.Vector3();
 
-    const tmpA = new THREE.Vector3();
-    const tmpB = new THREE.Vector3();
-    const axis = new THREE.Vector3();
-    const perp1 = new THREE.Vector3();
-    const perp2 = new THREE.Vector3();
+  const updateFlux = (t: number) => {
+    for (let k = 0; k < 3; k++) {
+      const p = threeBodyQuarkPosition(k as 0 | 1 | 2, t);
+      quarks[k].position.set(p.x, p.y, p.z);
+    }
 
     pairs.forEach(([ia, ib], idx) => {
-      tmpA.copy(quarks[ia].group.position);
-      tmpB.copy(quarks[ib].group.position);
+      tmpA.copy(quarks[ia].position);
+      tmpB.copy(quarks[ib].position);
       axis.subVectors(tmpB, tmpA);
       const len = axis.length() || 1;
       axis.divideScalar(len);
@@ -672,63 +791,147 @@ function buildNucleonBand(): BuiltScaleBand {
   return {
     id: 'nucleon',
     group,
+    labels,
     animate: updateFlux,
-    dispose: () => disposeObjectTree(group),
+    dispose: () => {
+      disposeLabels(labels);
+      disposeObjectTree(group);
+    },
   };
 }
 
-/** Band 7 (<= 10^-18 m): Point-like Standard Model fermion excitation + quantum field lattice. */
+/** Band 7 (<= 10^-18 m): Point-like Standard Model fermion excitations with interfering ripples on the quantum field. */
 function buildFermionBand(): BuiltScaleBand {
   const group = new THREE.Group();
+  const labels: CSS2DObject[] = [];
 
-  // Underlying quantum field ripple sheet (grid of animated vertices at y = -26).
-  const gridN = 28;
-  const gridSize = 180;
+  // Underlying quantum field / spacetime foam lattice with vertex-colored interference crests.
+  const gridN = 38;
+  const gridSize = 188;
+  const fieldY = -26;
   const fieldGeo = new THREE.PlaneGeometry(gridSize, gridSize, gridN, gridN);
   fieldGeo.rotateX(-Math.PI / 2);
-  const fieldMesh = new THREE.Mesh(fieldGeo, translucentMat(0x4466cc, 0.22, true));
-  fieldMesh.position.y = -28;
+  const posAttr = fieldGeo.getAttribute('position');
+  const colArr = new Float32Array(posAttr.count * 3);
+  fieldGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  const fieldMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.34,
+    wireframe: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  const fieldMesh = new THREE.Mesh(fieldGeo, fieldMat);
+  fieldMesh.position.y = fieldY;
   group.add(fieldMesh);
 
-  // Sharp point-like fermion excitation at (0, 0, 0) + < 10^-18 m experimental upper-bound probe rings.
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(2.4, 16, 12), solidLitMat(0xffffff, 0x88eeff, 1)));
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12), translucentMat(0x55ddff, 0.32)));
+  // Central point-like fermion excitation + < 10^-18 m experimental upper-bound probe rings.
+  const centerNode = new THREE.Group();
+  centerNode.add(new THREE.Mesh(new THREE.SphereGeometry(2.4, 16, 12), solidLitMat(0xffffff, 0x88eeff, 1)));
+  centerNode.add(new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12), translucentMat(0x55ddff, 0.32)));
+  group.add(centerNode);
 
   const boundRings = new THREE.Group();
-  const r1 = circleLine(38, 0x66ccff, 0.45);
-  const r2 = circleLine(38, 0x66ccff, 0.35);
+  const r1 = circleLine(34, 0x66ccff, 0.42);
+  const r2 = circleLine(34, 0x66ccff, 0.32);
   r2.rotation.x = Math.PI / 2;
-  const r3 = circleLine(38, 0x66ccff, 0.35);
+  const r3 = circleLine(34, 0x66ccff, 0.32);
   r3.rotation.y = Math.PI / 2;
   boundRings.add(r1, r2, r3);
   group.add(boundRings);
 
-  // Faint surrounding excitation nodes for the 1st-generation matter quartet (u, d, e-, nu_e) & bosons.
-  const satelliteColors = [0xff5555, 0x44dd77, 0x4488ff, 0xaaeeff, 0xffdd44, 0xcc77ff];
-  const satGeo = new THREE.SphereGeometry(3.2, 12, 10);
-  const sats = satelliteColors.map((color, i) => {
-    const a = (i / satelliteColors.length) * Math.PI * 2;
-    const m = new THREE.Mesh(satGeo, translucentMat(color, 0.55));
-    m.position.set(Math.cos(a) * 68, Math.sin(a * 2) * 14, Math.sin(a) * 68);
-    group.add(m);
-    return { mesh: m, angle: a };
+  attachLabel(centerNode, labels, 'point-like excitation (< 10^-18 m bound)', 0, 40, 0, 'scale-label-accent');
+  attachLabel(group, labels, 'quantum field / spacetime foam', -62, fieldY - 10, 62);
+
+  // Orbiting 1st-generation matter fermions & force carriers, each radiating its own wave ripple into the field.
+  const satSpecs: ReadonlyArray<{ color: number; label: string; radius: number; speed: number; angle0: number; phase: number }> = [
+    { color: 0xff5555, label: 'u quark', radius: 64, speed: 0.22, angle0: 0.2, phase: 0 },
+    { color: 0x44dd77, label: 'd quark', radius: 58, speed: -0.19, angle0: 1.3, phase: 1.1 },
+    { color: 0x4488ff, label: 'electron (e\u207b)', radius: 70, speed: 0.17, angle0: 2.35, phase: 2.2 },
+    { color: 0xaaeeff, label: 'neutrino (\u03bd\u2091)', radius: 62, speed: -0.24, angle0: 3.4, phase: 3.3 },
+    { color: 0xffdd44, label: 'photon (\u03b3)', radius: 72, speed: 0.21, angle0: 4.45, phase: 4.4 },
+    { color: 0xcc77ff, label: 'W / Z boson', radius: 56, speed: -0.16, angle0: 5.45, phase: 5.5 },
+  ];
+  const satGeo = new THREE.SphereGeometry(3.4, 14, 10);
+  const satGlowGeo = new THREE.SphereGeometry(7.2, 12, 10);
+
+  const sats = satSpecs.map(spec => {
+    const satGroup = new THREE.Group();
+    satGroup.add(new THREE.Mesh(satGeo, solidLitMat(spec.color, spec.color, 0.95)));
+    satGroup.add(new THREE.Mesh(satGlowGeo, translucentMat(spec.color, 0.26)));
+    attachLabel(satGroup, labels, spec.label, 0, 11, 0);
+    group.add(satGroup);
+
+    // Subtle tether connecting each floating excitation down to its wave crest on the field below.
+    const stemArr = new Float32Array(6);
+    const stemGeo = new THREE.BufferGeometry();
+    stemGeo.setAttribute('position', new THREE.BufferAttribute(stemArr, 3));
+    const stem = new THREE.Line(stemGeo, new THREE.LineBasicMaterial({
+      color: spec.color,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    group.add(stem);
+
+    return { spec, group: satGroup, stemGeo, stemArr };
   });
 
-  const posAttr = fieldGeo.getAttribute('position');
+  // Reusable source descriptors updated every frame from live quantized point positions.
+  const sources: FieldRippleSource[] = [
+    { x: 0, z: 0, amplitude: 8.5, k: 0.15, omega: 2.7, decay: 0.015, phase: 0 },
+    ...satSpecs.map(s => ({ x: 0, z: 0, amplitude: 5.0, k: 0.19, omega: 3.1, decay: 0.022, phase: s.phase })),
+  ];
+
+  const colAttr = fieldGeo.getAttribute('color');
   const animateField = (t: number) => {
+    // 1. Update live orbital positions of the 6 quantized points and sync ripple source coordinates.
+    sats.forEach((sat, idx) => {
+      const a = sat.spec.angle0 + t * sat.spec.speed;
+      const sx = Math.cos(a) * sat.spec.radius;
+      const sz = Math.sin(a) * sat.spec.radius * 0.88;
+      sources[idx + 1].x = sx;
+      sources[idx + 1].z = sz;
+    });
+
+    // 2. Superpose outgoing circular water-like ripples from every live fermion excitation across the lattice.
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i);
       const z = posAttr.getZ(i);
-      const r = Math.hypot(x, z);
-      const y = Math.cos(r * 0.08 - t * 2.4) * Math.exp(-r * 0.012) * 12;
-      posAttr.setY(i, y);
+      const h = fermionFieldHeight(x, z, sources, t);
+      posAttr.setY(i, h);
+      // Brighten constructive-interference crests toward luminous cyan; troughs stay deep indigo.
+      const crest = Math.max(0, Math.min(1, (h + 10) / 22));
+      colArr[i * 3] = 0.18 + 0.34 * crest;
+      colArr[i * 3 + 1] = 0.28 + 0.56 * crest;
+      colArr[i * 3 + 2] = 0.65 + 0.35 * crest;
     }
     posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
+
+    // 3. Float the central excitation and each orbiting quantum directly on top of its local wave height.
+    const centerH = fermionFieldHeight(0, 0, sources, t);
+    centerNode.position.y = fieldY + centerH + 26;
+    boundRings.position.y = centerNode.position.y;
     boundRings.rotation.y = t * 0.22;
     boundRings.rotation.x = Math.sin(t * 0.3) * 0.18;
-    sats.forEach((s, idx) => {
-      const a = s.angle + t * 0.14;
-      s.mesh.position.set(Math.cos(a) * 68, Math.sin(a * 2 + idx) * 12, Math.sin(a) * 68);
+
+    sats.forEach((sat, idx) => {
+      const src = sources[idx + 1];
+      const localH = fermionFieldHeight(src.x, src.z, sources, t);
+      const surfaceY = fieldY + localH;
+      const floatY = surfaceY + 13;
+      sat.group.position.set(src.x, floatY, src.z);
+      sat.stemArr[0] = src.x;
+      sat.stemArr[1] = surfaceY;
+      sat.stemArr[2] = src.z;
+      sat.stemArr[3] = src.x;
+      sat.stemArr[4] = floatY;
+      sat.stemArr[5] = src.z;
+      sat.stemGeo.getAttribute('position').needsUpdate = true;
     });
   };
   animateField(0);
@@ -737,8 +940,12 @@ function buildFermionBand(): BuiltScaleBand {
   return {
     id: 'fermion',
     group,
+    labels,
     animate: animateField,
-    dispose: () => disposeObjectTree(group),
+    dispose: () => {
+      disposeLabels(labels);
+      disposeObjectTree(group);
+    },
   };
 }
 

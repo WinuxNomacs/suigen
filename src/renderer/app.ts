@@ -96,6 +96,7 @@ shortcutsPopover.hidden = true;
 function toggleLabels(): void {
   labelsVisible = !labelsVisible;
   particleManager.setLabelsVisible(labelsVisible);
+  scaleExplorer.setLabelsVisible(labelsVisible);
   btnLabels.classList.toggle('on', labelsVisible);
   btnLabels.setAttribute('aria-pressed', String(labelsVisible));
 }
@@ -246,13 +247,13 @@ function enterScaleExplorer(): void {
   timelineEl.hidden = true;
   legend.hidden = true;
   scaleBar.hidden = true;
-  btnLabels.hidden = true;
   scaleExplorerBar.hidden = false;
   scaleHud.hidden = false;
   sceneManager.setAxesVisible(false);
   sceneManager.controls.enableZoom = false;
   sceneManager.resize();
   sceneManager.frame(SCALE_EXPLORER_EXTENT);
+  scaleExplorer.setLabelsVisible(labelsVisible);
   scaleExplorer.enter();
 }
 
@@ -266,7 +267,6 @@ function exitScaleExplorer(): void {
   timelineEl.hidden = false;
   legend.hidden = false;
   scaleBar.hidden = false;
-  btnLabels.hidden = false;
   scaleExplorerBar.hidden = true;
   scaleHud.hidden = true;
   sceneManager.setAxesVisible(true);
@@ -398,6 +398,8 @@ document.addEventListener('keydown', (e) => {
       shortcutsPopover.hidden = true;
       btnShortcuts.classList.remove('on');
       btnShortcuts.setAttribute('aria-expanded', 'false');
+    } else if (action === 'toggle-labels') {
+      toggleLabels();
     } else if (action === 'reset-view') {
       sceneManager.frame(SCALE_EXPLORER_EXTENT);
     } else if (action === 'toggle-play' && activeChain) {
