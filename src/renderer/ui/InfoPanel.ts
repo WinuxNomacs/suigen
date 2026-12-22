@@ -1,6 +1,6 @@
-import { ParticleData, Scenario } from '../../shared/types';
+import { OrbitalState, ParticleData, Scenario, Vec3 } from '../../shared/types';
 import { getPresets, loadPreset } from '../scenarios/ScenarioLoader';
-import { SimulationEngine } from '../physics/SimulationEngine';
+import { ParticleEdit, SimulationEngine } from '../physics/SimulationEngine';
 import { formatEnergy } from '../particles/ParticleLabels';
 import { SPEED_OF_LIGHT } from '../../shared/constants';
 import { Child, h } from './dom';
@@ -12,6 +12,27 @@ import { openScenarioFile, saveScenarioFile } from '../files';
 
 type PanelMode = 'gallery' | 'description' | 'particle';
 
+export interface ParticleActions {
+  onDelete?: () => void;
+  onMove?: (position: Vec3) => void;
+  onEdit?: (patch: ParticleEdit) => void;
+  isMoving?: boolean;
+}
+
+interface ParticleEditorControls {
+  posGroup?: HTMLElement;
+  posX?: HTMLInputElement;
+  posY?: HTMLInputElement;
+  posZ?: HTMLInputElement;
+  orbitalGroup?: HTMLElement;
+  nSelect?: HTMLSelectElement;
+  lSelect?: HTMLSelectElement;
+  mSelect?: HTMLSelectElement;
+  energyGroup?: HTMLElement;
+  energyInput?: HTMLInputElement;
+  spinSelect?: HTMLSelectElement;
+}
+
 interface ParticleView {
   id: string;
   type: HTMLElement;
@@ -22,6 +43,20 @@ interface ParticleView {
   orbital: HTMLElement;
   energy: HTMLElement;
   speed: HTMLElement;
+  editor?: ParticleEditorControls;
+}
+
+function isFocused(el: HTMLElement | undefined): boolean {
+  return !!el && typeof document !== 'undefined' && document.activeElement === el;
+}
+
+function populateSelect(select: HTMLSelectElement, options: Array<[string, string]>, value: string): void {
+  const sig = options.map(([v, l]) => `${v}:${l}`).join('|');
+  if (select.dataset?.optionsSig !== sig) {
+    select.replaceChildren(...options.map(([v, l]) => h('option', { value: v }, l)));
+    if (select.dataset) select.dataset.optionsSig = sig;
+  }
+  if (!isFocused(select) && select.value !== value) select.value = value;
 }
 
 function setText(el: HTMLElement, text: string): void {
@@ -406,7 +441,10 @@ export class InfoPanel {
     );
   }
 
-  showParticle(p: ParticleData, onDelete?: () => void): void {
+  showParticle(p: ParticleData, actionsOrDelete?: ParticleActions | (() => void)): void {
+    const actions: ParticleActions = typeof actionsOrDelete === 'function'
+      ? { onDelete: actionsOrDelete }
+      : (actionsOrDelete ?? {});
     this.mode = 'particle';
     const type = h('strong', {});
     const view: ParticleView = {
@@ -420,13 +458,15 @@ export class InfoPanel {
       energy: h('p', {}),
       speed: h('p', {}),
     };
+
+    const editorEl = this.buildParticleEditor(p, actions, view);
     this.particleView = view;
     this.syncParticleView(p);
 
     let del: HTMLElement | null = null;
-    if (onDelete) {
+    if (actions.onDelete) {
       del = h('button', { class: 'delete-btn', id: 'delete-particle', title: 'Delete (Del)' }, 'Delete particle');
-      del.addEventListener('click', onDelete);
+      del.addEventListener('click', actions.onDelete);
     }
     this.show(
       this.backButton('back-to-desc', '\u2190 Description', () => {
@@ -442,8 +482,115 @@ export class InfoPanel {
       view.orbital,
       view.energy,
       view.speed,
+      editorEl,
       del,
       h('p', { class: 'hint' }, 'Drag a marker to move it (a nucleus moves with its electron clouds). Esc clears the selection.'),
+    );
+  }
+
+  private buildParticleEditor(p: ParticleData, actions: ParticleActions, view: ParticleView): HTMLElement | null {
+    if (!actions.onMove && !actions.onEdit) return null;
+    const controls: ParticleEditorControls = {};
+    const rows: Child[] = [];
+
+    if (actions.onMove && !actions.isMoving) {
+      const numInput = (id: string, label: string) => {
+        const input = h('input', { id, type: 'number', step: 'any' }) as HTMLInputElement;
+        return { input, cell: h('label', { class: 'coord-cell' }, h('span', {}, label), input) };
+      };
+      const x = numInput('edit-pos-x', 'x');
+      const y = numInput('edit-pos-y', 'y');
+      const z = numInput('edit-pos-z', 'z');
+      const apply = h('button', { type: 'submit', class: 'panel-btn', id: 'edit-pos-apply' }, 'Move');
+      const form = h('form', { class: 'editor-group', id: 'edit-pos-form' },
+        h('div', { class: 'editor-label' }, 'Position (fm)'),
+        h('div', { class: 'coord-row' }, x.cell, y.cell, z.cell),
+        apply,
+      );
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const nx = Number.parseFloat(x.input.value);
+        const ny = Number.parseFloat(y.input.value);
+        const nz = Number.parseFloat(z.input.value);
+        if (Number.isFinite(nx) && Number.isFinite(ny) && Number.isFinite(nz)) {
+          actions.onMove!({ x: nx, y: ny, z: nz });
+        }
+      });
+      controls.posGroup = form;
+      controls.posX = x.input;
+      controls.posY = y.input;
+      controls.posZ = z.input;
+      rows.push(form);
+    }
+
+    if (actions.onEdit) {
+      if (p.type === 'electron') {
+        const nSelect = h('select', { id: 'edit-orbital-n', 'aria-label': 'Principal quantum number n' }) as HTMLSelectElement;
+        const lSelect = h('select', { id: 'edit-orbital-l', 'aria-label': 'Orbital shape l' }) as HTMLSelectElement;
+        const mSelect = h('select', { id: 'edit-orbital-m', 'aria-label': 'Magnetic quantum number m' }) as HTMLSelectElement;
+        const applyOrbital = () => {
+          const n = Number(nSelect.value);
+          const maxL = Math.min(1, n - 1);
+          const l = Math.min(Math.max(0, Number(lSelect.value)), maxL);
+          const m = Math.min(Math.max(-l, Number(mSelect.value)), l);
+          const orbital: OrbitalState = { n, l, m };
+          actions.onEdit!({ orbital });
+        };
+        nSelect.addEventListener('change', applyOrbital);
+        lSelect.addEventListener('change', applyOrbital);
+        mSelect.addEventListener('change', applyOrbital);
+        const group = h('div', { class: 'editor-group', id: 'edit-orbital-group' },
+          h('div', { class: 'editor-label' }, 'Orbital'),
+          h('div', { class: 'orbital-row' },
+            h('label', {}, 'n', nSelect),
+            h('label', {}, 'l', lSelect),
+            h('label', {}, 'm', mSelect),
+          ),
+        );
+        controls.orbitalGroup = group;
+        controls.nSelect = nSelect;
+        controls.lSelect = lSelect;
+        controls.mSelect = mSelect;
+        rows.push(group);
+      }
+
+      if (p.type === 'photon') {
+        const energyInput = h('input', { id: 'edit-energy', type: 'number', min: '0.001', step: 'any' }) as HTMLInputElement;
+        const apply = h('button', { type: 'submit', class: 'panel-btn', id: 'edit-energy-apply' }, 'Set eV');
+        const form = h('form', { class: 'editor-group', id: 'edit-energy-form' },
+          h('div', { class: 'editor-label' }, 'Photon energy (eV)'),
+          h('div', { class: 'inline-row' }, energyInput, apply),
+        );
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          const ev = Number.parseFloat(energyInput.value);
+          if (Number.isFinite(ev) && ev > 0) actions.onEdit!({ energy: ev });
+        });
+        controls.energyGroup = form;
+        controls.energyInput = energyInput;
+        rows.push(form);
+      }
+
+      const spinSelect = h('select', { id: 'edit-spin', 'aria-label': 'Spin projection' }) as HTMLSelectElement;
+      const spinOpts: Array<[string, string]> = p.type === 'photon'
+        ? [['', 'unset'], ['1', '+1'], ['-1', '\u22121']]
+        : [['', 'unset'], ['0.5', '+1/2'], ['-0.5', '\u22121/2']];
+      populateSelect(spinSelect, spinOpts, p.spin === undefined ? '' : String(p.spin));
+      spinSelect.addEventListener('change', () => {
+        const val = spinSelect.value;
+        actions.onEdit!({ spin: val === '' ? null : Number(val) });
+      });
+      controls.spinSelect = spinSelect;
+      rows.push(h('div', { class: 'editor-group', id: 'edit-spin-group' },
+        h('label', { class: 'editor-label' }, 'Spin projection (m_s)', spinSelect),
+      ));
+    }
+
+    if (rows.length === 0) return null;
+    view.editor = controls;
+    return h('div', { class: 'particle-editor', id: 'particle-editor' },
+      h('div', { class: 'editor-heading' }, 'Edit at current time'),
+      ...rows,
     );
   }
 
@@ -464,6 +611,31 @@ export class InfoPanel {
     setOptionalText(view.orbital, p.orbital ? `orbital: n=${p.orbital.n}, l=${p.orbital.l}, m=${p.orbital.m}` : null);
     setOptionalText(view.energy, p.energy !== undefined ? `energy: ${formatEnergy(p.energy)}` : null);
     setOptionalText(view.speed, p.speed !== undefined ? speedText(p.speed) : null);
+
+    const ed = view.editor;
+    if (!ed) return;
+    if (ed.posX && !isFocused(ed.posX)) ed.posX.value = String(Math.round(p.position.x * 10) / 10);
+    if (ed.posY && !isFocused(ed.posY)) ed.posY.value = String(Math.round(p.position.y * 10) / 10);
+    if (ed.posZ && !isFocused(ed.posZ)) ed.posZ.value = String(Math.round(p.position.z * 10) / 10);
+    if (ed.orbitalGroup && ed.nSelect && ed.lSelect && ed.mSelect) {
+      const bound = !!p.orbital;
+      if (ed.orbitalGroup.hidden !== !bound) ed.orbitalGroup.hidden = !bound;
+      if (p.orbital) {
+        const { n, l, m } = p.orbital;
+        populateSelect(ed.nSelect, [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], String(n));
+        const lOpts: Array<[string, string]> = n === 1 ? [['0', '0 (s)']] : [['0', '0 (s)'], ['1', '1 (p)']];
+        populateSelect(ed.lSelect, lOpts, String(l));
+        const mOpts: Array<[string, string]> = l === 0 ? [['0', '0']] : [['-1', '-1'], ['0', '0'], ['1', '+1']];
+        populateSelect(ed.mSelect, mOpts, String(m));
+      }
+    }
+    if (ed.energyInput && !isFocused(ed.energyInput) && p.energy !== undefined) {
+      ed.energyInput.value = String(Number(p.energy.toPrecision(6)));
+    }
+    if (ed.spinSelect && !isFocused(ed.spinSelect)) {
+      const target = p.spin === undefined ? '' : String(p.spin);
+      if (ed.spinSelect.value !== target) ed.spinSelect.value = target;
+    }
   }
 
   clearSelection(): void {

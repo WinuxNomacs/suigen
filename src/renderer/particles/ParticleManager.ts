@@ -203,6 +203,22 @@ export class ParticleManager {
     this.dirty = true;
   }
 
+  setEnergy(id: string, energy: number): void {
+    const sp = this.particles.get(id);
+    if (!sp) return;
+    sp.data.energy = energy;
+    setLabelText(sp.label, labelText(sp.data));
+    this.dirty = true;
+  }
+
+  setSpin(id: string, spin: number | undefined): void {
+    const sp = this.particles.get(id);
+    if (!sp) return;
+    if (spin === undefined) delete sp.data.spin;
+    else sp.data.spin = spin;
+    this.dirty = true;
+  }
+
   update(time: number): void {
     if (!this.dirty && time === this.lastUpdateTime) return;
     this.dirty = false;

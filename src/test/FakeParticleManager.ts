@@ -29,6 +29,16 @@ export class FakeParticleManager {
     const p = this.particles.get(id);
     if (p) p.data.orbital = { ...orbital };
   }
+  setEnergy(id: string, energy: number): void {
+    const p = this.particles.get(id);
+    if (p) p.data.energy = energy;
+  }
+  setSpin(id: string, spin: number | undefined): void {
+    const p = this.particles.get(id);
+    if (!p) return;
+    if (spin === undefined) delete p.data.spin;
+    else p.data.spin = spin;
+  }
   clear(): void { this.particles.clear(); }
 
   /** Sorted, rounded view of the scene for equality checks. */
@@ -42,6 +52,8 @@ export class FakeParticleManager {
           y: Math.round(p.position.y),
           z: Math.round(p.position.z),
           orbital: p.orbital,
+          energy: p.energy,
+          spin: p.spin,
         }))
         .sort((a, b) => a.id.localeCompare(b.id)),
     );

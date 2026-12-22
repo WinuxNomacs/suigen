@@ -25,6 +25,18 @@ type Hit = { time: number; photonId: string; electronId: string } & (
   { kind: 'absorb'; targetOrbital: OrbitalState } | { kind: 'ionize'; kineticEv: number }
 );
 
+export interface TimelineMarker {
+  time: number;
+  action: 'absorb' | 'emit' | 'ionize' | 'capture';
+  label: string;
+}
+
+export interface ParticleEdit {
+  orbital?: OrbitalState;
+  energy?: number;
+  spin?: number | null;
+}
+
 type ScenarioParticle = Partial<ParticleData> & { type: ParticleType };
 
 interface Motion {
@@ -114,6 +126,28 @@ export class SimulationEngine {
 
   getRealTime(): RealTime {
     return realTime(this.state.time, FS_PER_TICK, this.compressions);
+  }
+
+  /** Key physics events and fast-forward spans for rendering markers on the timeline scrubber. */
+  getTimelineMarkers(): { events: TimelineMarker[]; compressions: TimeCompression[] } {
+    const events: TimelineMarker[] = [];
+    for (const e of this.events) {
+      if (e.action === 'absorb') {
+        const to = e.targetOrbital ? ` (\u2192 ${e.targetOrbital.n}${'spdf'[e.targetOrbital.l] ?? '?'})` : '';
+        events.push({ time: e.time, action: 'absorb', label: `Photon absorption${to}` });
+      } else if (e.action === 'emit') {
+        const to = e.targetOrbital ? ` (\u2192 ${e.targetOrbital.n}${'spdf'[e.targetOrbital.l] ?? '?'})` : '';
+        events.push({ time: e.time, action: 'emit', label: `Photon emission${to}` });
+      } else if (e.action === 'ionize') {
+        events.push({ time: e.time, action: 'ionize', label: 'Ionization' });
+      } else if (e.action === 'capture') {
+        events.push({ time: e.time, action: 'capture', label: 'Neutron capture (n + p \u2192 d + \u03b3)' });
+      }
+    }
+    return {
+      events,
+      compressions: [...this.compressions].sort((a, b) => a.start - b.start),
+    };
   }
 
   // Positions follow real time: a particle at speed v has moved v·Δt, where Δt includes any fast-forwarded
@@ -368,6 +402,40 @@ export class SimulationEngine {
     this.advanceTo(this.state.time);
   }
 
+  /**
+   * Records a timestamped property edit (orbital, photon energy, or spin projection) at the current
+   * tick. Rewinding before it undoes the edit, matching `move` and `remove`.
+   */
+  editParticle(id: string, patch: ParticleEdit): boolean {
+    const target = this.particleManager.getParticle(id)?.data;
+    if (!target) return false;
+    const clean: ParticleEdit = {};
+    if (patch.orbital !== undefined) {
+      if (target.type !== 'electron' || !target.orbital) return false;
+      const { n, l, m } = patch.orbital;
+      if (!Number.isInteger(n) || n < 1 || n > 4 || !Number.isInteger(l) || l < 0 || l > Math.min(1, n - 1) || !Number.isInteger(m) || Math.abs(m) > l) {
+        return false;
+      }
+      clean.orbital = { n, l, m };
+    }
+    if (patch.energy !== undefined) {
+      if (target.type !== 'photon' || !Number.isFinite(patch.energy) || patch.energy <= 0) return false;
+      clean.energy = patch.energy;
+    }
+    if (patch.spin !== undefined) {
+      if (patch.spin !== null) {
+        const allowed = target.type === 'photon' ? [1, -1] : [0.5, -0.5];
+        if (!allowed.includes(patch.spin)) return false;
+      }
+      clean.spin = patch.spin;
+    }
+    if (clean.orbital === undefined && clean.energy === undefined && clean.spin === undefined) return false;
+    this.prunePendingRecordedHits();
+    this.insertEvent({ time: this.state.time, action: 'edit', targetId: id, ...clean });
+    this.advanceTo(this.state.time);
+    return true;
+  }
+
   // A sandbox edit invalidates future auto-recorded photon hits so they are recomputed against the
   // edited scene (or omitted if the target was deleted or moved out of the path).
   private prunePendingRecordedHits(): void {
@@ -611,6 +679,25 @@ export class SimulationEngine {
           this.particleManager.updatePosition(event.targetId, event.position);
           ids.push(event.targetId);
         }
+        break;
+      }
+      case 'edit': {
+        const target = event.targetId ? this.particleManager.getParticle(event.targetId)?.data : undefined;
+        if (!target) break;
+        let changed = false;
+        if (event.orbital && target.type === 'electron' && target.orbital) {
+          this.particleManager.setOrbital(target.id, event.orbital, event.time);
+          changed = true;
+        }
+        if (event.energy !== undefined && target.type === 'photon') {
+          this.particleManager.setEnergy(target.id, event.energy);
+          changed = true;
+        }
+        if (event.spin !== undefined) {
+          this.particleManager.setSpin(target.id, event.spin === null ? undefined : event.spin);
+          changed = true;
+        }
+        if (changed) ids.push(target.id);
         break;
       }
       case 'ionize': {

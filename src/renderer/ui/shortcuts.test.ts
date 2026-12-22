@@ -31,4 +31,22 @@ describe('keyboard shortcuts', () => {
     expect(resolveShortcut({ key: 'Delete', target: el('INPUT') }, true)).toBeNull();
     expect(resolveShortcut({ key: 'Escape', target: el('TEXTAREA') }, true)).toBeNull();
   });
+
+  it('handles playback and camera shortcuts and avoids double-triggering focused buttons on Space', () => {
+    const body = el('BODY');
+    expect(resolveShortcut({ key: ' ', target: body }, false)).toBe('toggle-play');
+    expect(resolveShortcut({ key: ' ', target: el('BUTTON') }, false)).toBeNull();
+    expect(resolveShortcut({ key: ' ', target: el('A') }, false)).toBeNull();
+    expect(resolveShortcut({ key: ' ', target: el('SUMMARY') }, false)).toBeNull();
+    expect(resolveShortcut({ key: ' ', target: el('INPUT') }, false)).toBeNull();
+
+    expect(resolveShortcut({ key: 'ArrowLeft', target: body }, false)).toBe('step-back');
+    expect(resolveShortcut({ key: 'ArrowRight', target: body }, false)).toBe('step-forward');
+    expect(resolveShortcut({ key: 'ArrowLeft', target: el('INPUT') }, false)).toBeNull();
+
+    expect(resolveShortcut({ key: 'r', target: body }, false)).toBe('reset-view');
+    expect(resolveShortcut({ key: 'R', target: body }, false)).toBe('reset-view');
+    expect(resolveShortcut({ key: 'r', target: body, ctrlKey: true }, false)).toBeNull();
+    expect(resolveShortcut({ key: 'r', target: el('INPUT') }, false)).toBeNull();
+  });
 });

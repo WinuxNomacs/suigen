@@ -13,6 +13,8 @@ export class Timeline {
   private speedInput: HTMLInputElement;
   private speedValue: HTMLButtonElement;
   private scrubber: HTMLInputElement;
+  private markerLayer: HTMLElement | null;
+  private lastMarkerKey = '';
   private scrubbing = false;
   private resumeAfterScrub = false;
 
@@ -22,6 +24,7 @@ export class Timeline {
     this.timeDisplay = document.getElementById('time-display') as HTMLSpanElement;
     this.speedInput = document.getElementById('speed') as HTMLInputElement;
     this.scrubber = document.getElementById('scrubber') as HTMLInputElement;
+    this.markerLayer = document.getElementById('scrubber-markers');
 
     this.btnPlay.addEventListener('click', () => engine.togglePlay());
     document.getElementById('btn-reset')!.addEventListener('click', () => engine.reset());
@@ -86,6 +89,7 @@ export class Timeline {
     const max = Math.max(this.engine.getDuration(), time);
     this.scrubber.max = String(max);
     if (!this.scrubbing) this.scrubber.value = String(time);
+    this.updateMarkers(max);
 
     const rt = this.engine.getRealTime();
     let text = `t ${rt.approximate ? '≈' : '='} ${formatDuration(rt.fs)}`;
@@ -94,5 +98,37 @@ export class Timeline {
     this.timeDisplay.title = `${text}\n${rt.approximate
       ? 'Real elapsed time. Approximate: includes a span that is fast-forwarded.'
       : 'Real elapsed time.'}`;
+  }
+
+  private updateMarkers(max: number): void {
+    if (!this.markerLayer || max <= 0) return;
+    const { events, compressions } = this.engine.getTimelineMarkers();
+    const key = `${max.toFixed(3)}|${events.map(e => `${e.action}:${e.time.toFixed(2)}`).join(',')}|${compressions.map(c => `${c.start.toFixed(2)}-${c.end.toFixed(2)}`).join(',')}`;
+    if (key === this.lastMarkerKey) return;
+    this.lastMarkerKey = key;
+
+    const nodes: HTMLElement[] = [];
+    for (const c of compressions) {
+      const startPct = Math.max(0, Math.min(100, (c.start / max) * 100));
+      const endPct = Math.max(startPct, Math.min(100, (c.end / max) * 100));
+      const span = document.createElement('div');
+      span.className = 'scrubber-compression';
+      span.style.left = `${startPct}%`;
+      span.style.width = `${Math.max(endPct - startPct, 0.5)}%`;
+      span.title = `Fast-forward: ${c.label}`;
+      nodes.push(span);
+    }
+    for (const e of events) {
+      const pct = Math.max(0, Math.min(100, (e.time / max) * 100));
+      const tick = document.createElement('button');
+      tick.type = 'button';
+      tick.className = `scrubber-marker marker-${e.action}`;
+      tick.style.left = `${pct}%`;
+      tick.title = `${e.label} (click to jump)`;
+      tick.setAttribute('aria-label', e.label);
+      tick.addEventListener('click', () => this.engine.seek(e.time));
+      nodes.push(tick);
+    }
+    this.markerLayer.replaceChildren(...nodes);
   }
 }

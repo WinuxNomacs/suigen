@@ -11,6 +11,7 @@ export class SceneManager {
   controls: OrbitControls;
   private container: HTMLElement;
   private axes: THREE.AxesHelper;
+  private lastExtent = DEFAULT_SCENE_EXTENT_FM;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -55,6 +56,7 @@ export class SceneManager {
 
   /** Points the camera at the origin from far enough away to see a sphere of `extent` fm. */
   frame(extent: number): void {
+    this.lastExtent = extent;
     const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
     const distance = (extent / Math.sin(halfFov)) * 1.1;
     this.camera.position.set(1, 0.75, 1).normalize().multiplyScalar(distance);
@@ -64,6 +66,20 @@ export class SceneManager {
     this.controls.target.set(0, 0, 0);
     this.controls.update();
     this.axes.scale.setScalar(extent * 1.2);
+  }
+
+  /** Returns the camera to its framed starting view for the current scenario. */
+  resetCamera(): void {
+    this.frame(this.lastExtent);
+  }
+
+  /** World distance in fm per CSS pixel at the camera's orbit target. */
+  fmPerPixel(): number {
+    const h = this.container.clientHeight;
+    if (h <= 0) return 0;
+    const dist = this.camera.position.distanceTo(this.controls.target);
+    const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    return (2 * dist * Math.tan(halfFov)) / h;
   }
 
   private onResize(): void {
