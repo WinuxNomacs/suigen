@@ -146,6 +146,24 @@ describe('scenario validation catches mistakes', () => {
     delete s.particles[1].speed;
     expect(problemsOf(s).join()).toMatch(/neutron cannot move at c/);
   });
+
+  it('invalid wavefront usage (non-photon, direction conflict, wrong Delta m, non-isotropic capture)', () => {
+    const nonPhoton = clone(RAW_PRESETS['hydrogen-ground-state']) as { particles: Array<Record<string, unknown>> };
+    nonPhoton.particles[0].wavefront = 'isotropic';
+    expect(problemsOf(nonPhoton).join()).toMatch(/only photons can have a wavefront/);
+
+    const both = clone(RAW_PRESETS['photon-emission']) as { events: Array<Record<string, any>> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    both.events[0].particle.direction = { x: 1, y: 0, z: 0 };
+    expect(problemsOf(both).join()).toMatch(/should not set a direction/);
+
+    const wrongDm = clone(RAW_PRESETS['photon-emission']) as { events: Array<Record<string, any>> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    wrongDm.events[0].particle.wavefront = 'dipole-sigma';
+    expect(problemsOf(wrongDm).join()).toMatch(/\|Delta m\| = 0 expects wavefront "dipole-pi"/);
+
+    const wrongCapture = clone(RAW_PRESETS['deuterium-formation']) as { events: Array<Record<string, any>> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    wrongCapture.events[0].particle.wavefront = 'dipole-pi';
+    expect(problemsOf(wrongCapture).join()).toMatch(/capture gamma wavefront should be isotropic/);
+  });
 });
 
 describe('Compton scenario physics', () => {
@@ -198,6 +216,7 @@ describe('numbers in scenario text', () => {
     const A = (2 / 3) ** 8 * FINE_STRUCTURE ** 5 * (ELECTRON_MASS * SPEED_OF_LIGHT ** 2) / HBAR * mu;
     expect(text('photon-emission')).toContain(`A₂₁ = ${(A / 1e8).toFixed(2)} × 10⁸ s⁻¹`);
     expect(1e9 / A).toBeCloseTo(1.596, 3); // ns, shown rounded as 1.6 ns
+    expect(text('photon-emission')).toContain(`about ${(SPEED_OF_LIGHT / A).toFixed(2)} m long`);
   });
 
   it('helium cloud radius in the text matches the drawn cloud', () => {
@@ -228,6 +247,9 @@ describe('numbers in scenario text', () => {
     expect(text('balmer-alpha')).toContain(`${gap.toFixed(4)} eV`);
     expect(text('balmer-alpha')).toContain(`${lamNm.toFixed(1)} nm`);
     expect(text('balmer-alpha')).toContain(`${Math.round(r3dPm)} pm`);
+    const s = loadPreset('balmer-alpha')!;
+    const tauS = s.compressions![0].realFs * 1e-15;
+    expect(text('balmer-alpha')).toContain(`about ${(SPEED_OF_LIGHT * tauS).toFixed(1)} m long`);
   });
 
   it('He+ (Z = 2) gap, wavelength, and contracted cloud radii match computed values', () => {

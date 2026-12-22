@@ -13,6 +13,10 @@ export function labelText(p: ParticleData): string {
     const sublabel = ['s', 'p', 'd', 'f'][p.orbital.l] || '?';
     return `electron (${p.orbital.n}${sublabel})`;
   }
+  if (p.type === 'photon' && p.wavefront) {
+    const kind = p.wavefront === 'isotropic' ? 'spherical wave' : 'dipole wave';
+    return p.energy ? `photon (${formatEnergy(p.energy)}, ${kind})` : `photon (${kind})`;
+  }
   if (p.energy) {
     return `${p.type} (${formatEnergy(p.energy)})`;
   }

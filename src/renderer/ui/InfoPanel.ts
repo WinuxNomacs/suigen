@@ -1,4 +1,4 @@
-import { OrbitalState, ParticleData, Scenario, Vec3 } from '../../shared/types';
+import { OrbitalState, ParticleData, Scenario, Vec3, WavefrontMode } from '../../shared/types';
 import { getPresets, loadPreset } from '../scenarios/ScenarioLoader';
 import { ParticleEdit, SimulationEngine } from '../physics/SimulationEngine';
 import { formatEnergy } from '../particles/ParticleLabels';
@@ -44,6 +44,7 @@ interface ParticleView {
   orbital: HTMLElement;
   energy: HTMLElement;
   speed: HTMLElement;
+  wavefront: HTMLElement;
   editor?: ParticleEditorControls;
 }
 
@@ -74,12 +75,12 @@ function setOptionalText(el: HTMLElement, text: string | null): void {
 
 // Shown with every scenario and in the sandbox. Numbers are computed; see upcoming-changes.md, Phase 1.
 const GENERAL_SIMPLIFICATIONS = [
-  'No forces are simulated. Particles stay where they are placed; only photons and scripted particles move, in straight lines at constant speed.',
+  'No forces are simulated. Particles stay where they are placed; directional photons and scripted massive particles move in straight lines at constant speed, while spontaneous atomic and nuclear capture emissions are drawn as expanding single-photon probability wavefronts (dipole or spherical) whose full energy localizes to one point on detection.',
   'Energy levels use the hydrogen formula E = -13.598 eV / n\u00b2 (corrected for the proton\u2019s finite mass). It ignores fine structure and smaller corrections, which shift the n = 2 levels by 1 to 6 \u00d7 10\u207b\u2075 eV.',
   'Only s, p and d clouds up to n = 4 are drawn (4f is omitted). Points are sampled from the exact hydrogen probability density |\u03c8\u2099\u2097\u2098|\u00b2 (showing radial nodes and m = \u00b11 rings), inside a faint 90% boundary sphere.',
   'An electron absorbs a photon within \u00b10.05 eV of a transition energy. Real absorption is about 100,000 times more selective: the 2p level\u2019s natural width is about 0.4 \u00b5eV.',
   'The change between clouds is drawn as a short crossfade; how long a transition really takes is not modeled.',
-  'Photon wave trails are drawn in proportion to the real wavelength only between about 4 pm and 31 pm (X-rays). Ultraviolet and visible light have wavelengths hundreds to thousands of times larger than the atom and are drawn shorter; gamma rays are drawn longer.',
+  'Photon wave trails and wavefront crest spacings are drawn in proportion to the real wavelength only between about 4 pm and 31 pm (X-rays). Ultraviolet and visible light have wavelengths hundreds to thousands of times larger than the atom and are drawn shorter; gamma rays are drawn longer.',
   'Particle balls are markers, not sizes: electrons have no known size, and a proton\u2019s radius is about 0.84 fm.',
   'Times are real elapsed time. \u201c\u2248\u201d means the time includes a fast-forwarded span, labeled \u201cfast-forward\u201d while it plays.',
 ];
@@ -94,7 +95,7 @@ const SANDBOX_SIMPLIFICATIONS = [
   'A placed neutron heads for the nearest free proton (no other proton or neutron within 20 fm) at 2,200 m/s, the speed of a room-temperature neutron. Its approach is fast-forwarded. Only one neutron approaches at a time; one placed during another approach, or with no free proton, stays where it is placed.',
   'Capture is certain here. A real slow neutron meeting a free proton is about 60 times more likely to bounce off (scattering, 20.5 barn) than to be captured (0.333 barn; NIST neutron data).',
   'Only a free proton captures a neutron; heavier captures such as n + d \u2192 tritium are real but not modeled. A neutron whose proton was moved away before it arrived stops where its approach ended.',
-  'The capture gamma ray (2.22 MeV) leaves in a random direction, chosen once so rewinding replays it the same way.',
+  'The capture gamma ray (2.22 MeV) is drawn as an expanding isotropic spherical wavepacket, matching unpolarized n + p capture; on detection it lands at a single point.',
 ];
 
 
@@ -110,6 +111,16 @@ export function spinText(p: Pick<ParticleData, 'type' | 'spin'>): string {
   if (p.type === 'photon') return 'spin: 1';
   if (p.spin === undefined) return 'spin: 1/2';
   return `spin: 1/2, m_s = ${p.spin > 0 ? '+' : '\u2212'}1/2`;
+}
+
+/** Angular distribution and live radius of an expanding single-photon wavefront. */
+export function wavefrontText(mode: WavefrontMode, radiusFm?: number): string {
+  const label = mode === 'dipole-pi' ? 'dipole (sin\u00b2\u03b8)'
+    : mode === 'dipole-sigma' ? 'dipole ((1 + cos\u00b2\u03b8)/2)'
+    : 'isotropic (spherical)';
+  if (radiusFm === undefined) return `wavefront: ${label}`;
+  const r = radiusFm >= 1000 ? `${(radiusFm / 1000).toFixed(1)} pm` : `${radiusFm.toFixed(1)} fm`;
+  return `wavefront: ${label}, r = ${r}`;
 }
 
 function simplifications(extra: string[] = []): HTMLElement {
@@ -469,6 +480,7 @@ export class InfoPanel {
       orbital: h('p', {}),
       energy: h('p', {}),
       speed: h('p', {}),
+      wavefront: h('p', {}),
     };
 
     const editorEl = this.buildParticleEditor(p, actions, view);
@@ -494,6 +506,7 @@ export class InfoPanel {
       view.orbital,
       view.energy,
       view.speed,
+      view.wavefront,
       editorEl,
       del,
       h('p', { class: 'hint' }, 'Drag a marker to move it (a nucleus moves with its electron clouds). Esc clears the selection.'),
@@ -623,6 +636,7 @@ export class InfoPanel {
     setOptionalText(view.orbital, p.orbital ? `orbital: n=${p.orbital.n}, l=${p.orbital.l}, m=${p.orbital.m}` : null);
     setOptionalText(view.energy, p.energy !== undefined ? `energy: ${formatEnergy(p.energy)}` : null);
     setOptionalText(view.speed, p.speed !== undefined ? speedText(p.speed) : null);
+    setOptionalText(view.wavefront, p.wavefront ? wavefrontText(p.wavefront, p.wavefrontRadius) : null);
 
     const ed = view.editor;
     if (!ed) return;

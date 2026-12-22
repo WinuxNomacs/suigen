@@ -28,12 +28,17 @@ test.describe('Suigen web UI', () => {
     await page.locator('.scrubber-marker.marker-absorb').click();
     await expect(page.locator('#energy-diagram')).toContainText('2p');
 
-    // Balmer-Alpha: 3d active + fast-forward lifetime span + emit marker
+    // Balmer-Alpha: 3d active + fast-forward lifetime span + emit marker + expanding dipole wavefront
     await page.locator('#back-to-gallery').click();
     await page.locator('[data-scenario="balmer-alpha"]').click();
     await expect(page.locator('#energy-diagram')).toContainText('3d');
     await expect(page.locator('#scrubber-markers .scrubber-compression')).toHaveCount(1);
     await expect(page.locator('#scrubber-markers .scrubber-marker.marker-emit')).toHaveCount(1);
+    await page.locator('#scrubber').evaluate((el: HTMLInputElement) => {
+      el.value = '180';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#viewport')).toContainText('photon (1.889 eV, dipole wave)');
 
     // Compton Scattering: scatter marker jumps to tick 120
     await page.locator('#back-to-gallery').click();

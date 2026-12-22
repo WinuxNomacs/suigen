@@ -345,6 +345,8 @@ describe('SimulationEngine', () => {
       expect(neutrons(pm)[0].position.x).toBeCloseTo(NUCLEON_SPACING_FM, 6);
       expect(photons(pm)).toHaveLength(1);
       expect(photons(pm)[0].energy).toBe(NP_CAPTURE_GAMMA_EV);
+      expect(photons(pm)[0].wavefront).toBe('isotropic');
+      expect(photons(pm)[0].wavefrontRadius).toBeCloseTo(5000, 1);
       // 199,998.5 fm at 2,200 m/s (= 2,200 fm/fs) took 90.9 fs; then 1 tick of light travel.
       expect(engine.getRealTime().fs).toBeCloseTo((200000 - NUCLEON_SPACING_FM) / 2200 + 1 * (5000 / 2.99792458e8), 6);
       expect(engine.getRealTime().approximate).toBe(true);
@@ -417,6 +419,26 @@ describe('SimulationEngine', () => {
     const n = pm.getAllParticles().find(p => p.type === 'neutron')!;
     expect(n.position).toEqual({ x: 1.5, y: 0, z: 0 });
     expect(pm.getAllParticles().filter(p => p.type === 'photon')).toHaveLength(1);
+  });
+
+  it('spontaneous emission expands a dipole wavefront at c and reverses cleanly on scrub', () => {
+    const { pm, engine } = setup();
+    const s = loadPreset('photon-emission')!;
+    engine.loadScenario(s.particles, s.events, s.compressions, s.extent);
+    engine.seek(170); // 20 ticks after emission at t = 150 -> 100,000 fm radius
+    const photon = pm.getAllParticles().find(p => p.type === 'photon')!;
+    expect(photon.wavefront).toBe('dipole-pi');
+    expect(photon.wavefrontRadius).toBeCloseTo(100000, 1);
+    expect(engine.isMoving(photon.id)).toBe(true);
+
+    engine.seek(160); // scrubbing backward shrinks the wavefront without rebuilding
+    expect(pm.getParticle(photon.id)!.data.wavefrontRadius).toBeCloseTo(50000, 1);
+
+    engine.seek(140); // before emission: photon gone
+    expect(pm.getAllParticles().some(p => p.type === 'photon')).toBe(false);
+
+    engine.seek(170); // replay matches
+    expect(pm.getAllParticles().find(p => p.type === 'photon')!.wavefrontRadius).toBeCloseTo(100000, 1);
   });
 
   describe('ionization', () => {
