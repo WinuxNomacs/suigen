@@ -6,11 +6,10 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- **Phase 19: Performance and docs hygiene** - `PhotonTrail` buffer reuse and idle skip, faster `hydrogenRadii`, README/CLAUDE.md/version alignment.
+- **Phase 20: Sandbox property editing and viewport ergonomics** - edit particle properties, timeline event markers and compression shading, scale bar, camera reset, label button, playback shortcuts.
 
 **Then**
 
-- **Phase 20: Sandbox property editing and viewport ergonomics** - edit particle properties, timeline event markers and compression shading, scale bar, camera reset, label button, playback shortcuts.
 - **Phase 21: True orbital visuals, radial nodes, and `d` orbitals** - real `|ψ_{nlm}|²` clouds, radial nodes, `m = ±1` rings (8.7), `d` orbitals and `2p → 3d` transitions (8.8).
 - **Phase 22: Energy-level diagram and new teaching scenarios** - synced Grotrian diagram, Z-scaled `He⁺` levels, validated Compton `scatter` event, Balmer-alpha and stimulated emission scenarios.
 - **Phase 23: Repeatable end-to-end UI tests** - committed E2E test suite for Electron and browser flows.
@@ -301,22 +300,19 @@ Planned 2026-12-21 from the project review. Bug fixes first, then performance/do
 
 ### Phase 19: Performance and docs hygiene
 
-In progress on branch `perf/phase-19-perf-docs`: 19.1, 19.2, and the `CLAUDE.md` cleanup are built and tested; 19.3 (`README.md` wishlist and `package.json` version) awaits the user's decision below.
-
 - [x] **19.1 Reuse `PhotonTrail` buffers and skip idle frame updates** ([PhotonTrail.ts](src/renderer/particles/PhotonTrail.ts), [ParticleManager.ts](src/renderer/particles/ParticleManager.ts), [PhotonTrail.test.ts](src/renderer/particles/PhotonTrail.test.ts)): pre-allocated a fixed `Float32Array` position buffer updated in place (`needsUpdate = true`) with no per-frame `Vector3` allocations, and skip `ParticleManager.update()` when time and scene state are unchanged while paused.
 - [x] **19.2 Faster `hydrogenRadii` integration** ([hydrogen.ts](src/renderer/physics/hydrogen.ts), [physics.test.ts](src/renderer/physics/physics.test.ts)): replaced the 200,000-step midpoint loop (1.6 MB `Float64Array` per `(n, l)` pair) with 4,000-step composite Simpson's rule (32 KB) plus 24-iteration golden-section peak refinement, verified to 4-5 decimal places against closed forms.
-- [ ] **19.3 Clean up `README.md`, `CLAUDE.md`, and version alignment**:
-  - [ ] Trim or move the outdated v0 wishlist, unchecked Scientific Accuracy Checklist, and unused dependency estimates (`mathjs`, `uuid`, `electron-store`) out of [README.md](README.md) so it matches the built app and Status table.
+- [x] **19.3 Clean up `README.md`, `CLAUDE.md`, and version alignment** (decisions 2026-12-21):
+  - [x] Moved the v0 wishlist/requirements spec out of [README.md](README.md) into [docs/roadmap.md](docs/roadmap.md) and linked it from README and CLAUDE.md.
   - [x] Removed `save/load` from the unbuilt list in [CLAUDE.md](CLAUDE.md) (built in Phase 16).
-  - [ ] Align [package.json](package.json) version (`1.0.0`) with the git tag scheme (`v0.x.y-beta` vs `v1.0.0`) before the next release tag.
-- [ ] **Open decision (before finishing 19.3)**: whether to delete the old v0 wishlist from `README.md` or move it to `docs/roadmap.md`, and what version number to use in `package.json`.
+  - [x] Aligned [package.json](package.json) and [package-lock.json](package-lock.json) version to `0.3.0-beta` to match the `v0.x.y-beta` pre-release tag scheme.
 
 ### Phase 20: Sandbox property editing and viewport ergonomics
 
 - [ ] **20.1 Edit selected particle properties** ([InfoPanel.ts](src/renderer/ui/InfoPanel.ts), [SimulationEngine.ts](src/renderer/physics/SimulationEngine.ts), [scenarioSchema.ts](src/shared/scenarioSchema.ts), [validateScenario.ts](src/renderer/scenarios/validateScenario.ts)): allow editing a selected particle's orbital (`n, l, m`), photon energy (including custom eV input in the toolbar and particle panel), spin projection `m_s`, and numeric `x, y, z` coordinates, persisted cleanly so rewind, save and reopen stay deterministic.
 - [ ] **20.2 Timeline event markers and compression shading** ([Timeline.ts](src/renderer/ui/Timeline.ts), [styles.css](src/renderer/styles.css)): draw markers on the timeline scrubber at key event ticks (`absorb`, `emit`, `ionize`, `capture`) with tooltips, and shade fast-forwarded `compressions` spans.
 - [ ] **20.3 Viewport controls and keyboard shortcuts** ([SceneManager.ts](src/renderer/scene/SceneManager.ts), [app.ts](src/renderer/app.ts), [index.html](src/renderer/index.html)): add a dynamic scale bar (fm/pm matching current camera zoom), a camera reset button (`R`), a visible label-toggle button (`L`), `Space` for play/pause, arrow keys to step when not focused on a slider/input, and a compact shortcut hint.
-- [ ] **Open decision (before building)**: whether editing a particle's properties in the sandbox records a timestamped edit event at the current tick (matching `move`/`remove`) or edits the particle's starting state at `t = 0`.
+- **Decision (2026-12-21)**: editing a particle's properties in the sandbox records a timestamped `edit` event at the current tick (rewinding before it undoes the edit, matching `move` and `remove`).
 
 ### Phase 21: True orbital visuals, radial nodes, and `d` orbitals
 

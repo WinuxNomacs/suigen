@@ -21,7 +21,7 @@ Run `typecheck`, `lint` and `test` before every commit. Tests live next to the c
 - [src/renderer/](src/renderer/): everything else. `physics/SimulationEngine.ts` replays a timed event list (the scene depends only on the starting particles, the events and the time; rewinding replays from zero). `physics/transitions.ts` holds the only physics rules. `particles/` draws particles, clouds and trails. `ui/` holds the toolbar, timeline and info panel.
 - [src/shared/](src/shared/): types and physical constants (CODATA values in `constants.ts`).
 - [scenarios/](scenarios/): preset JSON, bundled at build time through `scenarios/ScenarioLoader.ts`, which validates each one (zod schema in `src/shared/scenarioSchema.ts`, physics checks in `renderer/scenarios/validateScenario.ts`). Each has plain-language text (`layman`), a science panel (`scientific`), starting `particles`, timed `events` (in animation ticks), optional `compressions` (fast-forwarded spans) and `simplifications`.
-- [docs/plans/](docs/plans/): design and implementation plans. The README's feature list is a wishlist: much of it (forces, worker threads, measurement tools) is not built.
+- [docs/plans/](docs/plans/) and [docs/roadmap.md](docs/roadmap.md): design/implementation plans and the original aspirational v0 wishlist (forces, worker threads, measurement tools).
 
 ## Work tracking
 

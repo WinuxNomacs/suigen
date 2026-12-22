@@ -1,7 +1,7 @@
 {
   "name": "suigen",
   "productName": "Suigen",
-  "version": "1.0.0",
+  "version": "0.3.0-beta",
   "description": "Desktop application for visualizing quantum particle interactions using Three.js",
   "main": ".vite/build/main.cjs",
   "private": true,
