@@ -20,6 +20,7 @@ import {
   logMetersToSlider,
   sliderToLogMeters,
 } from './scale/scaleModel';
+import { ReactionChain, ReactionChainId, getReactionChain } from './scale/reactionChains';
 
 const appEl = document.getElementById('app')!;
 const toolbarEl = document.getElementById('toolbar')!;
@@ -130,6 +131,69 @@ const scaleHud = h('div', { id: 'scale-hud' },
 scaleHud.hidden = true;
 viewport.appendChild(scaleHud);
 
+const CHAIN_STEP_DURATION_SEC = 4.5;
+let activeChain: ReactionChain | null = null;
+let chainStepIndex = 0;
+let chainPlaying = false;
+let chainElapsedSec = 0;
+
+function syncScalePanel(): void {
+  if (!scaleExplorer.isActive()) return;
+  infoPanel.showScaleBand({
+    band: scaleExplorer.getActiveBand(),
+    chain: activeChain,
+    stepIndex: chainStepIndex,
+    playing: chainPlaying,
+    onSelectChain: selectReactionChain,
+    onSelectStep: goToChainStep,
+    onTogglePlay: toggleChainPlay,
+  });
+}
+
+function clearReactionChain(): void {
+  if (!activeChain && !chainPlaying) return;
+  activeChain = null;
+  chainStepIndex = 0;
+  chainPlaying = false;
+  chainElapsedSec = 0;
+  scaleExplorer.setReactionEffect(null);
+  syncScalePanel();
+}
+
+function goToChainStep(index: number): void {
+  if (!activeChain) return;
+  const clamped = Math.max(0, Math.min(activeChain.steps.length - 1, index));
+  chainStepIndex = clamped;
+  chainElapsedSec = 0;
+  const step = activeChain.steps[clamped];
+  scaleExplorer.setReactionEffect(step.effect);
+  scaleExplorer.glideTo(step.logMeters);
+  syncScalePanel();
+}
+
+function selectReactionChain(id: ReactionChainId | null): void {
+  if (!id) {
+    clearReactionChain();
+    return;
+  }
+  const chain = getReactionChain(id);
+  if (!chain) return;
+  activeChain = chain;
+  chainPlaying = false;
+  chainElapsedSec = 0;
+  goToChainStep(0);
+}
+
+function toggleChainPlay(): void {
+  if (!activeChain) return;
+  if (!chainPlaying && chainStepIndex >= activeChain.steps.length - 1) {
+    goToChainStep(0);
+  }
+  chainPlaying = !chainPlaying;
+  chainElapsedSec = 0;
+  syncScalePanel();
+}
+
 const scaleBandButtons = new Map<string, HTMLButtonElement>();
 for (const band of SCALE_BANDS) {
   const btn = h('button', {
@@ -138,12 +202,16 @@ for (const band of SCALE_BANDS) {
     'data-band': band.id,
     title: `${band.name} (${formatLengthScale(band.centerLogM).power})`,
   }, band.shortLabel) as HTMLButtonElement;
-  btn.addEventListener('click', () => scaleExplorer.jumpToBand(band.id));
+  btn.addEventListener('click', () => {
+    clearReactionChain();
+    scaleExplorer.jumpToBand(band.id);
+  });
   scaleBandStopsEl.appendChild(btn);
   scaleBandButtons.set(band.id, btn);
 }
 
 scaleSliderEl.addEventListener('input', () => {
+  clearReactionChain();
   scaleExplorer.setLogMeters(sliderToLogMeters(Number(scaleSliderEl.value)));
 });
 
@@ -162,13 +230,17 @@ scaleExplorer.setOnChange((logMeters, band) => {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
   }
-  infoPanel.showScaleBand(band);
+  syncScalePanel();
 });
 
 function enterScaleExplorer(): void {
   engine.pause();
   clearSelection();
   engine.loadScenario([], []);
+  activeChain = null;
+  chainStepIndex = 0;
+  chainPlaying = false;
+  chainElapsedSec = 0;
   appEl.classList.add('scale-mode');
   toolbarEl.hidden = true;
   timelineEl.hidden = true;
@@ -186,6 +258,8 @@ function enterScaleExplorer(): void {
 
 function exitScaleExplorer(): void {
   if (!scaleExplorer.isActive()) return;
+  activeChain = null;
+  chainPlaying = false;
   scaleExplorer.exit();
   appEl.classList.remove('scale-mode');
   toolbarEl.hidden = false;
@@ -207,6 +281,7 @@ infoPanel.setScaleExplorerHandlers({ onEnter: enterScaleExplorer, onExit: exitSc
 viewport.addEventListener('wheel', (event) => {
   if (!scaleExplorer.isActive()) return;
   event.preventDefault();
+  clearReactionChain();
   scaleExplorer.zoomByWheel(event.deltaY);
 }, { passive: false, capture: true });
 
@@ -325,11 +400,18 @@ document.addEventListener('keydown', (e) => {
       btnShortcuts.setAttribute('aria-expanded', 'false');
     } else if (action === 'reset-view') {
       sceneManager.frame(SCALE_EXPLORER_EXTENT);
+    } else if (action === 'toggle-play' && activeChain) {
+      e.preventDefault();
+      toggleChainPlay();
     } else if (action === 'step-forward' || action === 'step-back') {
       e.preventDefault();
-      const idx = SCALE_BANDS.findIndex(b => b.id === scaleExplorer.getActiveBand().id);
-      const next = action === 'step-forward' ? Math.min(SCALE_BANDS.length - 1, idx + 1) : Math.max(0, idx - 1);
-      scaleExplorer.jumpToBand(SCALE_BANDS[next].id);
+      if (activeChain) {
+        goToChainStep(chainStepIndex + (action === 'step-forward' ? 1 : -1));
+      } else {
+        const idx = SCALE_BANDS.findIndex(b => b.id === scaleExplorer.getActiveBand().id);
+        const next = action === 'step-forward' ? Math.min(SCALE_BANDS.length - 1, idx + 1) : Math.max(0, idx - 1);
+        scaleExplorer.jumpToBand(SCALE_BANDS[next].id);
+      }
     }
     return;
   }
@@ -500,6 +582,17 @@ function animate(): void {
   lastTime = now;
 
   if (scaleExplorer.isActive()) {
+    if (activeChain && chainPlaying) {
+      chainElapsedSec += deltaSec;
+      if (chainElapsedSec >= CHAIN_STEP_DURATION_SEC) {
+        if (chainStepIndex < activeChain.steps.length - 1) {
+          goToChainStep(chainStepIndex + 1);
+        } else {
+          chainPlaying = false;
+          syncScalePanel();
+        }
+      }
+    }
     scaleExplorer.update(deltaSec);
     sceneManager.render();
     return;

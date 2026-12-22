@@ -761,3 +761,132 @@ body {
   font-family: monospace;
   font-size: 11px;
 }
+
+/* Reaction chains inside Scale Explorer */
+.scale-chain-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.chain-tab {
+  flex: 1 1 0;
+  padding: 5px 4px;
+  border: 1px solid #2f3b52;
+  border-radius: 5px;
+  background: #15182b;
+  color: #9bb;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.chain-tab:hover { background: #1e2842; color: #def; }
+.chain-tab.active {
+  border-color: #66ddff;
+  background: #15344a;
+  color: #eef9ff;
+}
+
+.chain-stepper {
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid #2b4a68;
+  border-radius: 7px;
+  background: #111c2d;
+}
+.chain-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.chain-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8ce4ff;
+}
+.chain-counter {
+  font-family: monospace;
+  font-size: 10px;
+  color: #89a;
+  white-space: nowrap;
+}
+.chain-dots {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.chain-dot {
+  flex: 1 1 0;
+  padding: 3px 0;
+  border: 1px solid #2a3a52;
+  border-radius: 4px;
+  background: #161f33;
+  color: #89a;
+  font-size: 11px;
+  font-family: monospace;
+  cursor: pointer;
+}
+.chain-dot.done {
+  border-color: #2f6b58;
+  color: #8fd4b8;
+}
+.chain-dot.active {
+  border-color: #66ddff;
+  background: #1a405a;
+  color: #fff;
+  font-weight: 600;
+}
+.chain-controls {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.chain-nav-btn {
+  flex: 1 1 0;
+  padding: 4px 6px;
+  border: 1px solid #354764;
+  border-radius: 4px;
+  background: #192238;
+  color: #cde;
+  font-size: 11px;
+  cursor: pointer;
+}
+.chain-nav-btn:hover:not(:disabled) { background: #233252; }
+.chain-nav-btn:disabled { opacity: 0.4; cursor: default; }
+.chain-play-btn.playing {
+  border-color: #ffbb44;
+  background: #332712;
+  color: #ffdd88;
+}
+.chain-step-meta {
+  font-family: monospace;
+  font-size: 10px;
+  color: #79b8d8;
+  margin-bottom: 3px;
+}
+.chain-step-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #eef;
+  margin-bottom: 5px;
+}
+.chain-step-narrative {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c8d2de;
+  margin-bottom: 8px;
+}
+.chain-equation {
+  margin-bottom: 7px;
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: #0d1422;
+  border: 1px solid #213049;
+}
+.chain-step-science {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #8da0b8;
+}

@@ -9,6 +9,8 @@ import {
   evaluateScaleBands,
 } from './scaleModel';
 import { BuiltScaleBand, buildAllScaleBands, setBandOpacity, setBandScale } from './ScaleBands';
+import { ReactionEffectKind } from './reactionChains';
+import { ReactionOverlay } from './ReactionOverlay';
 
 /** Normalized world extent framed by SceneManager while in Scale Explorer mode. */
 export const SCALE_EXPLORER_EXTENT = 120;
@@ -19,6 +21,7 @@ export class ScaleExplorer {
   readonly root: THREE.Group;
   private scene: THREE.Scene;
   private bands: Map<ScaleBandId, BuiltScaleBand> | null = null;
+  private overlay: ReactionOverlay;
   private active = false;
   private logMeters = SCALE_MAX_LOG_M;
   private targetLogMeters = SCALE_MAX_LOG_M;
@@ -31,6 +34,7 @@ export class ScaleExplorer {
     this.root = new THREE.Group();
     this.root.visible = false;
     this.scene.add(this.root);
+    this.overlay = new ReactionOverlay(this.root);
   }
 
   setOnChange(cb: (logMeters: number, band: ScaleBand) => void): void {
@@ -62,6 +66,21 @@ export class ScaleExplorer {
   exit(): void {
     this.active = false;
     this.root.visible = false;
+    this.overlay.setEffect(null);
+  }
+
+  /** Sets or clears the 3D animated reaction overlay for the current reaction-chain step. */
+  setReactionEffect(effect: ReactionEffectKind | null): void {
+    this.overlay.setEffect(effect);
+  }
+
+  /** Smoothly glides to any logarithmic scale coordinate. */
+  glideTo(logMeters: number, immediate = false): void {
+    this.targetLogMeters = clampLogMeters(logMeters);
+    if (immediate) {
+      this.logMeters = this.targetLogMeters;
+      if (this.active) this.applyScale();
+    }
   }
 
   /** Sets logarithmic scale immediately (used by the continuous slider). */
@@ -109,6 +128,7 @@ export class ScaleExplorer {
         built.animate(this.elapsedSec);
       }
     }
+    this.overlay.update(deltaSec);
   }
 
   private ensureBuilt(): void {
@@ -135,6 +155,7 @@ export class ScaleExplorer {
   }
 
   dispose(): void {
+    this.overlay.dispose();
     if (this.bands) {
       for (const built of this.bands.values()) built.dispose();
       this.bands.clear();
