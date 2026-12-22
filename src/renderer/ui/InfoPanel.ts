@@ -11,8 +11,19 @@ import {
 } from '../scenarios/userScenarios';
 import { openScenarioFile, saveScenarioFile } from '../files';
 import { GENERAL_SCALE_SIMPLIFICATIONS, ScaleBand, formatLengthScale, formatProbeEnergy, formatTimeScale } from '../scale/scaleModel';
+import { REACTION_CHAINS, ReactionChain, ReactionChainId } from '../scale/reactionChains';
 
 type PanelMode = 'gallery' | 'description' | 'particle' | 'scale';
+
+export interface ScalePanelState {
+  band: ScaleBand;
+  chain: ReactionChain | null;
+  stepIndex: number;
+  playing: boolean;
+  onSelectChain: (id: ReactionChainId | null) => void;
+  onSelectStep: (index: number) => void;
+  onTogglePlay: () => void;
+}
 
 export interface ParticleActions {
   onDelete?: () => void;
@@ -144,7 +155,7 @@ export class InfoPanel {
   private onLeaveParticle?: () => void;
   private onEnterScaleExplorer?: () => void;
   private onExitScaleExplorer?: () => void;
-  private activeScaleBandId: string | null = null;
+  private activeScaleKey: string | null = null;
   private particleView: ParticleView | null = null;
 
   private tutorial: Tutorial;
@@ -209,11 +220,13 @@ export class InfoPanel {
     this.onExitScaleExplorer = handlers.onExit;
   }
 
-  /** Displays the active Scale Explorer band details; skips DOM rebuild when the band has not changed. */
-  showScaleBand(band: ScaleBand): void {
-    if (this.mode === 'scale' && this.activeScaleBandId === band.id) return;
+  /** Displays Scale Explorer details (free zoom or active reaction chain); skips DOM rebuild when unchanged. */
+  showScaleBand(state: ScalePanelState): void {
+    const { band, chain, stepIndex, playing } = state;
+    const key = `${band.id}|${chain?.id ?? 'free'}|${stepIndex}|${playing}`;
+    if (this.mode === 'scale' && this.activeScaleKey === key) return;
     this.mode = 'scale';
-    this.activeScaleBandId = band.id;
+    this.activeScaleKey = key;
     this.particleView = null;
     this.currentScenario = null;
     this.inSandbox = false;
@@ -223,9 +236,72 @@ export class InfoPanel {
       this.renderGallery();
     });
 
+    const tab = (id: ReactionChainId | null, label: string) => {
+      const active = (chain?.id ?? null) === id;
+      const btn = h('button', {
+        type: 'button',
+        class: `chain-tab${active ? ' active' : ''}`,
+        'data-chain': id ?? 'free',
+        'aria-pressed': String(active),
+      }, label);
+      btn.addEventListener('click', () => state.onSelectChain(id));
+      return btn;
+    };
+    const tabs = h('div', { id: 'scale-chain-tabs', class: 'scale-chain-tabs' },
+      tab(null, 'Free Zoom'),
+      ...REACTION_CHAINS.map(c => tab(c.id, c.shortLabel)),
+    );
+
     const len = formatLengthScale(band.centerLogM);
     const time = formatTimeScale(band.centerLogM);
     const probe = formatProbeEnergy(band.centerLogM);
+
+    let chainEl: HTMLElement | null = null;
+    if (chain) {
+      const step = chain.steps[stepIndex] ?? chain.steps[0];
+      const prevBtn = h('button', { type: 'button', id: 'chain-prev', class: 'chain-nav-btn' }, '\u2190 Prev') as HTMLButtonElement;
+      prevBtn.disabled = stepIndex <= 0;
+      prevBtn.addEventListener('click', () => state.onSelectStep(Math.max(0, stepIndex - 1)));
+
+      const playBtn = h('button', {
+        type: 'button',
+        id: 'chain-play',
+        class: `chain-nav-btn chain-play-btn${playing ? ' playing' : ''}`,
+      }, playing ? 'Pause' : 'Play chain') as HTMLButtonElement;
+      playBtn.addEventListener('click', state.onTogglePlay);
+
+      const nextBtn = h('button', { type: 'button', id: 'chain-next', class: 'chain-nav-btn' }, 'Next \u2192') as HTMLButtonElement;
+      nextBtn.disabled = stepIndex >= chain.steps.length - 1;
+      nextBtn.addEventListener('click', () => state.onSelectStep(Math.min(chain.steps.length - 1, stepIndex + 1)));
+
+      const dots = h('div', { class: 'chain-dots', id: 'chain-dots' }, ...chain.steps.map((s, idx) => {
+        const dot = h('button', {
+          type: 'button',
+          class: `chain-dot${idx === stepIndex ? ' active' : ''}${idx < stepIndex ? ' done' : ''}`,
+          'data-step': String(idx),
+          title: s.title,
+        }, String(idx + 1));
+        dot.addEventListener('click', () => state.onSelectStep(idx));
+        return dot;
+      }));
+
+      chainEl = h('div', { id: 'chain-stepper', class: 'chain-stepper' },
+        h('div', { class: 'chain-header' },
+          h('span', { class: 'chain-name' }, chain.name),
+          h('span', { class: 'chain-counter', id: 'chain-counter' }, `Step ${stepIndex + 1} of ${chain.steps.length}`),
+        ),
+        dots,
+        h('div', { class: 'chain-controls' }, prevBtn, playBtn, nextBtn),
+        h('div', { class: 'chain-step-meta' }, `${step.scaleText} \u00b7 ${step.timeText}`),
+        h('div', { class: 'chain-step-title', id: 'chain-step-title' }, step.title),
+        h('p', { class: 'chain-step-narrative' }, step.narrative),
+        h('div', { class: 'equation chain-equation' },
+          h('span', { class: 'eq-label' }, `${step.equation.label}: `),
+          h('span', { class: 'eq-tex' }, step.equation.tex),
+        ),
+        h('p', { class: 'chain-step-science' }, step.scienceNote),
+      );
+    }
 
     const sciBox = h('div', { id: 'science-content', class: 'science-content' },
       h('p', { class: 'sci-narrative' }, band.scienceNarrative),
@@ -251,19 +327,22 @@ export class InfoPanel {
       sciBtn.textContent = sciBox.hidden ? 'Show Science \u25bc' : 'Hide Science \u25b2';
     });
 
+    const simpItems = [...(chain?.simplifications ?? []), ...band.simplifications, ...GENERAL_SCALE_SIMPLIFICATIONS];
     const simp = h('details', { class: 'simplifications' },
       h('summary', {}, 'Simplifications'),
-      h('ul', {}, ...[...band.simplifications, ...GENERAL_SCALE_SIMPLIFICATIONS].map(t => h('li', {}, t))),
+      h('ul', {}, ...simpItems.map(t => h('li', {}, t))),
     );
 
     this.show(
       back,
+      tabs,
+      chainEl,
       h('div', { class: 'desc-header' },
         h('div', { class: 'scale-band-badge', id: 'scale-band-badge' }, `${len.power} \u00b7 ${len.human}`),
         h('div', { class: 'desc-title', id: 'scale-band-title' }, band.name),
         h('div', { class: 'desc-summary' }, band.title),
       ),
-      h('div', { class: 'desc-sections' },
+      !chain && h('div', { class: 'desc-sections' },
         h('details', { open: 'true' }, h('summary', {}, 'What you are seeing'), h('p', {}, band.whatsHere)),
         h('details', {}, h('summary', {}, 'Why this scale matters'), h('p', {}, band.whyItMatters)),
       ),
@@ -300,7 +379,7 @@ export class InfoPanel {
   private renderGallery(): void {
     this.tutorial.stop(false);
     this.mode = 'gallery';
-    this.activeScaleBandId = null;
+    this.activeScaleKey = null;
     this.particleView = null;
     this.currentScenario = null;
     this.inSandbox = false;

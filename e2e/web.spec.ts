@@ -239,6 +239,24 @@ test.describe('Suigen web UI', () => {
     });
     await expect(page.locator('#scale-band-title')).toHaveText('Atomic Nucleus');
 
+    // Cross-scale reaction chains: 40K beta decay (hand -> quark/fermion) and UV on skin (hand -> atom/dipole)
+    await page.locator('#scale-chain-tabs button[data-chain="k40-beta-decay"]').click();
+    await expect(page.locator('#chain-stepper')).toBeVisible();
+    await expect(page.locator('#chain-counter')).toHaveText('Step 1 of 6');
+    await page.locator('#chain-dots button[data-step="5"]').click();
+    await expect(page.locator('#chain-counter')).toHaveText('Step 6 of 6');
+    await expect(page.locator('#chain-stepper')).toContainText('2.45 am');
+    await expect(page.locator('#scale-band-title')).toHaveText('Fundamental Fermions & Fields', { timeout: 5_000 });
+
+    await page.locator('#scale-chain-tabs button[data-chain="uv-skin-dna"]').click();
+    await expect(page.locator('#chain-counter')).toHaveText('Step 1 of 4');
+    await page.locator('#chain-dots button[data-step="3"]').click();
+    await expect(page.locator('#chain-stepper')).toContainText('sin^2(theta)');
+    await expect(page.locator('#scale-band-title')).toHaveText('Single Atom', { timeout: 5_000 });
+
+    await page.locator('#scale-chain-tabs button[data-chain="free"]').click();
+    await expect(page.locator('#chain-stepper')).toBeHidden();
+
     // Back to gallery restores normal toolbar and timeline
     await page.locator('#back-to-gallery').click();
     await expect(page.locator('#scale-explorer-bar')).toBeHidden();
