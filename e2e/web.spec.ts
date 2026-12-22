@@ -220,6 +220,13 @@ test.describe('Suigen web UI', () => {
     await expect(page.locator('#timeline')).toBeHidden();
     await expect(page.locator('#scale-band-title')).toHaveText('Human Hand');
     await expect(page.locator('#scale-hud-length')).toContainText('10^-1 m');
+    await expect(page.locator('#viewport')).toContainText('human hand (~10 cm)');
+
+    // Labels toggle button works inside Scale Explorer too
+    await page.locator('#btn-labels').click();
+    await expect(page.locator('#viewport .scale-label').first()).toBeHidden();
+    await page.locator('#btn-labels').click();
+    await expect(page.locator('#viewport .scale-label').first()).toBeVisible();
 
     // Click band stops and confirm HUD + panel update accurately
     await page.locator('#scale-band-stops button[data-band="atom"]').click();

@@ -8,7 +8,7 @@ import {
   clampLogMeters,
   evaluateScaleBands,
 } from './scaleModel';
-import { BuiltScaleBand, buildAllScaleBands, setBandOpacity, setBandScale } from './ScaleBands';
+import { BuiltScaleBand, buildAllScaleBands, setBandLabelsVisible, setBandOpacity, setBandScale } from './ScaleBands';
 import { ReactionEffectKind } from './reactionChains';
 import { ReactionOverlay } from './ReactionOverlay';
 
@@ -23,6 +23,7 @@ export class ScaleExplorer {
   private bands: Map<ScaleBandId, BuiltScaleBand> | null = null;
   private overlay: ReactionOverlay;
   private active = false;
+  private labelsVisible = true;
   private logMeters = SCALE_MAX_LOG_M;
   private targetLogMeters = SCALE_MAX_LOG_M;
   private elapsedSec = 0;
@@ -67,6 +68,16 @@ export class ScaleExplorer {
     this.active = false;
     this.root.visible = false;
     this.overlay.setEffect(null);
+    if (this.bands) {
+      for (const built of this.bands.values()) setBandLabelsVisible(built, false, 0);
+    }
+  }
+
+  /** Shows or hides all 3D labels inside Scale Explorer (synced with the top-right Labels toggle / L key). */
+  setLabelsVisible(visible: boolean): void {
+    this.labelsVisible = visible;
+    this.overlay.setLabelsVisible(visible);
+    if (this.active) this.applyScale();
   }
 
   /** Sets or clears the 3D animated reaction overlay for the current reaction-chain step. */
@@ -147,6 +158,7 @@ export class ScaleExplorer {
       const built = this.bands.get(st.band.id);
       if (!built) continue;
       setBandOpacity(built.group, st.opacity);
+      setBandLabelsVisible(built, this.active && this.labelsVisible, st.opacity);
       if (built.group.visible) {
         setBandScale(built.group, st.scale);
       }

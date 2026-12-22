@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { buildAllScaleBands, setBandOpacity } from './ScaleBands';
+import { buildAllScaleBands, fermionFieldHeight, setBandOpacity, threeBodyQuarkPosition } from './ScaleBands';
 import { ScaleExplorer } from './ScaleExplorer';
 import { SCALE_BANDS } from './scaleModel';
 
@@ -64,5 +64,39 @@ describe('ScaleBands and ScaleExplorer', () => {
 
     explorer.dispose();
     expect(scene.children).not.toContain(explorer.root);
+  });
+
+  it('keeps the 3-body quark orbit centered at (0,0,0), non-colliding, and inside the confining bag', () => {
+    const start0 = threeBodyQuarkPosition(0, 0);
+    const later0 = threeBodyQuarkPosition(0, 3.5);
+    expect(Math.hypot(later0.x - start0.x, later0.y - start0.y, later0.z - start0.z)).toBeGreaterThan(20);
+
+    for (let t = 0; t <= 16; t += 0.5) {
+      const pts = [threeBodyQuarkPosition(0, t), threeBodyQuarkPosition(1, t), threeBodyQuarkPosition(2, t)];
+      // Exact zero center-of-mass drift
+      expect(pts[0].x + pts[1].x + pts[2].x).toBeCloseTo(0, 6);
+      expect(pts[0].y + pts[1].y + pts[2].y).toBeCloseTo(0, 6);
+      expect(pts[0].z + pts[1].z + pts[2].z).toBeCloseTo(0, 6);
+      // Confined inside the r = 82 nucleon bag and well separated from each other
+      for (let i = 0; i < 3; i++) {
+        expect(Math.hypot(pts[i].x, pts[i].y, pts[i].z)).toBeLessThan(70);
+        for (let j = i + 1; j < 3; j++) {
+          const sep = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z);
+          expect(sep).toBeGreaterThan(15);
+        }
+      }
+    }
+  });
+
+  it('superposes circular ripples radiating from each fermion excitation position', () => {
+    const a = { x: 40, z: 10, amplitude: 6, k: 0.2, omega: 3, decay: 0.02, phase: 0 };
+    const b = { x: -30, z: -20, amplitude: 4, k: 0.2, omega: 3, decay: 0.02, phase: 1.2 };
+    // Peak directly at source a when t = 0, decaying with distance
+    expect(fermionFieldHeight(40, 10, [a], 0)).toBeCloseTo(6, 6);
+    expect(Math.abs(fermionFieldHeight(90, 10, [a], 0))).toBeLessThan(6);
+    // Exact linear wave superposition
+    const hA = fermionFieldHeight(5, -5, [a], 1.4);
+    const hB = fermionFieldHeight(5, -5, [b], 1.4);
+    expect(fermionFieldHeight(5, -5, [a, b], 1.4)).toBeCloseTo(hA + hB, 8);
   });
 });
