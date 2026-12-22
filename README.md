@@ -45,6 +45,7 @@ cd suigen
 | `npm run typecheck` | Type-check with `tsc` |
 | `npm run lint` | Lint with ESLint |
 | `npm test` | Run the Vitest suite (physics, engine, scenario validation) |
+| `npm run test:e2e` | Run the Playwright E2E suite (browser + Electron; run `npm run package` first for Electron) |
 | `npm run package` | Build a runnable app in `out/` for the current OS |
 | `npm run make` | Build installers (Windows: Squirrel; macOS: zip; Linux: deb/rpm, built on Linux) |
 

@@ -6,7 +6,7 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- **Phase 23: Repeatable end-to-end UI tests** - committed Playwright E2E test suite (`npm run test:e2e`, local on demand) for Electron and browser flows.
+- Nothing planned. Phases 1-23 are done.
 
 **Then**
 
@@ -334,11 +334,9 @@ Absorbs earlier Later items 8.7 (`m = ±1` rings) and 8.8 (`2p → 3d` transitio
 
 ### Phase 23: Repeatable end-to-end UI tests
 
-- [ ] **23.1 Choose and set up E2E runner** (`npm run test:e2e`):
-  - **Option A (build our own, zero new dependencies)**: commit a small Node CDP script using Node 22/26's built-in `WebSocket` and Electron's `--remote-debugging-port` (matching the scripted runs used in phases 1-17). No extra dependencies or audit surface.
-  - **Option B (`@playwright/test` / `playwright`, vetted 2026-12-21)**: actively maintained by Microsoft (`github.com/microsoft/playwright`), Apache-2.0 license, `1.6x` release line supporting Node 22/24/26, built-in Electron (`_electron.launch`) and browser drivers with auto-waiting assertions; heavier dev dependency and optional browser binaries.
-- [ ] **23.2 Automate core user flows**: scenario gallery and science panels, sandbox placement/select/drag/delete across rewinds, label toggle (`L`), timeline scrubbing/speed/loop, sandbox tutorial steps/skip, and save/open/invalid-file handling (stubbed dialogs in Electron, file picker in browser).
-- [ ] **23.3 CI integration**: run locally on demand; decide whether to include in the tag/manual workflow without burning Actions minutes.
+- [x] **23.1 Choose and set up E2E runner** (`npm run test:e2e`, [playwright.config.ts](playwright.config.ts)): installed `@playwright/test` `1.66.1` (pinned exact in `devDependencies`) with `web` (reusing system Edge on Windows, Chromium elsewhere) and `electron` projects; added `src/renderer/public/favicon.svg` to clear the browser `/favicon.ico` 404.
+- [x] **23.2 Automate core user flows** ([e2e/web.spec.ts](e2e/web.spec.ts), [e2e/electron.spec.ts](e2e/electron.spec.ts)): gallery and science panels, energy-level diagram, clickable timeline markers/compression/speed/loop, scale bar and viewport controls, live particle inspector and paused orbital/spin editing, delete and rewind restore, sandbox deuteron tutorial, `L` key inside form inputs, user scenario save/open/invalid rejection, and Electron preload IPC security checks.
+- [x] **23.3 CI integration**: kept `npm run test:e2e` local on demand only (`CLAUDE.md` and `README.md` documented) to preserve GitHub Actions minutes.
 - **Decision (2026-12-21)**: use `@playwright/test` (pinned exact in `devDependencies`, zero impact on packaged app) and run `npm run test:e2e` locally on demand only (saves GitHub Actions minutes).
 
 ## Done
