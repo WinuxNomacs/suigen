@@ -30,8 +30,8 @@ Run `typecheck`, `lint` and `test` before every commit. Tests live next to the c
 
 ## What a push starts
 
-- Pushing a branch or `main` starts nothing: CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs only for a `v*` tag or by hand, because Actions minutes are limited. Pushing branches and `main` as needed is approved in this repo while pre-release (user decision, 2026-12-21); still never tag without asking.
-- Pushing a `v*` tag runs CI: typecheck, lint, tests and web build on three OSes and two Node versions, then packaging on three OSes (macOS runners cost 10x). Nothing is published; `npm run publish` is manual.
+- Pushing to `main` (or opening/updating a PR against `main`) runs CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `check` (typecheck, lint, tests, web build on Ubuntu, macOS, Windows x Node 22/26) and `e2e` (Playwright web suite on Ubuntu). Standard Actions runners are free since the repo is public. Pushing branches and `main` as needed is approved in this repo while pre-release (user decision, 2026-12-21); still never tag without asking.
+- Pushing a `v*` tag (or running `workflow_dispatch` by hand) also runs `package` (`npm run package` on Ubuntu, macOS, and Windows). Nothing is published; `npm run publish` is manual.
 - Dependencies are pinned to exact versions (`.npmrc` has `save-exact=true`); upgrading one is its own tested change.
 
 ## Rules

@@ -15,7 +15,6 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 **Later**
 
 - 7.4 TypeScript 7: blocked until typescript-eslint supports it.
-- Turn GitHub Actions back on when the user says so (disabled 2026-11-04, out of minutes; see `CLAUDE.local.md`).
 
 ---
 

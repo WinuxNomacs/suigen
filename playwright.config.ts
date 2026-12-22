@@ -18,7 +18,13 @@ export default defineConfig({
     {
       name: 'web',
       testMatch: /web\.spec\.ts/,
-      use: webChannel ? { channel: webChannel } : {},
+      use: {
+        ...(webChannel ? { channel: webChannel } : {}),
+        // Headless Linux CI runners have no GPU; enable SwiftShader WebGL for Three.js.
+        ...(process.env.CI
+          ? { launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } }
+          : {}),
+      },
     },
     {
       name: 'electron',

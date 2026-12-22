@@ -1,10 +1,12 @@
 name: CI
 
-# Actions minutes are scarce: runs only for a release tag or by hand (Actions > CI > Run workflow),
-# not on every push or pull request. Ask before adding triggers, matrix entries or schedules.
+# Public repo: check + web E2E run on pushes/PRs to main; 3-OS packaging runs on v* tags and manual dispatch.
 on:
   push:
+    branches: ['main']
     tags: ['v*']
+  pull_request:
+    branches: ['main']
   workflow_dispatch:
 
 permissions:
@@ -41,9 +43,27 @@ jobs:
       - run: npm test
       - run: npm run web:build
 
+  e2e:
+    name: e2e (ubuntu-latest)
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.x'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:web
+
   package:
     name: package (${{ matrix.os }})
-    needs: check
+    needs: [check, e2e]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
