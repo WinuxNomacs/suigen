@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { DipoleWavefront } from '../particles/DipoleWavefront';
 import { ReactionEffectKind } from './reactionChains';
+import { ProbeResult } from './energyProbe';
 import { makeScaleLabel } from './ScaleBands';
 
 const CYCLE_SEC = 3.2;
@@ -97,6 +98,7 @@ function makeRing(radius: number, color: number, opacity = 0.75): THREE.LineLoop
 export class ReactionOverlay {
   readonly group: THREE.Group;
   private effect: ReactionEffectKind | null = null;
+  private probeKey: string | null = null;
   private effectGroup: THREE.Group | null = null;
   private labels: CSS2DObject[] = [];
   private labelsVisible = true;
@@ -127,7 +129,7 @@ export class ReactionOverlay {
   }
 
   setEffect(effect: ReactionEffectKind | null): void {
-    if (this.effect === effect) return;
+    if (this.effect === effect && this.probeKey === null) return;
     this.clearCurrent();
     this.effect = effect;
     this.elapsed = 0;
@@ -137,6 +139,25 @@ export class ReactionOverlay {
     this.group.add(g);
     this.effectGroup = g;
     this.animator = this.buildEffect(effect, g);
+    this.animator?.(0);
+  }
+
+  /** Renders either an energy probe passing through a mismatched scale or interacting at its resonant scale. */
+  setProbe(probe: ProbeResult | null, inTransit: boolean): void {
+    if (!probe) {
+      if (this.probeKey !== null) this.clearCurrent();
+      return;
+    }
+    const key = `${probe.particle}|${probe.energyText}|${probe.regimeId}|${inTransit ? 'transit' : 'hit'}`;
+    if (this.probeKey === key) return;
+    this.clearCurrent();
+    this.probeKey = key;
+    this.elapsed = 0;
+
+    const g = new THREE.Group();
+    this.group.add(g);
+    this.effectGroup = g;
+    this.animator = inTransit ? this.buildProbeTransit(probe, g) : this.buildProbeHit(probe, g);
     this.animator?.(0);
   }
 
@@ -164,6 +185,179 @@ export class ReactionOverlay {
     }
     this.animator = null;
     this.effect = null;
+    this.probeKey = null;
+  }
+
+  private buildProbeTransit(probe: ProbeResult, g: THREE.Group): (phase: number) => void {
+    const from = new THREE.Vector3(-125, 22, 16);
+    const to = new THREE.Vector3(125, -22, -16);
+    const beam = probe.particle === 'photon'
+      ? makeWaveLine(from, to, probe.beamColor, 4.5, 10, 64)
+      : makeTrack(from, to, probe.beamColor, 0.8);
+    const orb = makeOrb(5.0, probe.beamColor, 0.95);
+    g.add(beam, orb);
+    const sym = probe.particle === 'photon' ? '\u03b3' : 'e\u207b';
+    this.addLabel(orb, `${probe.energyText} ${sym} passing through (\u03bb = ${probe.wavelengthText})`, 0, 14, 0);
+    return (p) => {
+      const u = (p * 1.8) % 1;
+      orb.position.lerpVectors(from, to, u);
+    };
+  }
+
+  private buildProbeHit(probe: ProbeResult, g: THREE.Group): (phase: number) => void {
+    const sym = probe.particle === 'photon' ? '\u03b3' : 'e\u207b';
+    const from = new THREE.Vector3(-122, 18, 12);
+    const origin = new THREE.Vector3(0, 0, 0);
+    const beam = probe.particle === 'photon'
+      ? makeWaveLine(from, origin, probe.beamColor, 5.0, 9, 60)
+      : makeTrack(from, origin, probe.beamColor, 0.85);
+    const orb = makeOrb(5.2, probe.beamColor, 0.95);
+    g.add(beam, orb);
+    this.addLabel(orb, `${probe.energyText} ${sym} (\u03bb = ${probe.wavelengthText})`, 0, 13, 0);
+
+    switch (probe.regimeId) {
+      case 'radio-thermal':
+      case 'infrared': {
+        const r1 = makeRing(14, probe.accentColor, 0.85);
+        const r2 = makeRing(14, probe.beamColor, 0.6);
+        const glow = makeOrb(16, probe.accentColor, 0.35);
+        g.add(r1, r2, glow);
+        this.addLabel(g, probe.regimeId === 'infrared' ? 'vibrational resonance' : 'bulk dielectric warming', 0, -34, 0);
+        return (p) => {
+          const hit = p >= 0.42;
+          orb.visible = !hit;
+          orb.position.lerpVectors(from, origin, Math.min(1, p / 0.42));
+          const u = hit ? (p - 0.42) / 0.58 : 0;
+          r1.visible = hit;
+          r2.visible = hit;
+          glow.visible = hit;
+          r1.scale.setScalar(0.8 + u * 3.4);
+          (r1.material as THREE.LineBasicMaterial).opacity = (1 - u) * 0.85;
+          r2.scale.setScalar(0.5 + u * 2.4);
+          (r2.material as THREE.LineBasicMaterial).opacity = (1 - u) * 0.6;
+          glow.scale.setScalar(1 + Math.sin(u * Math.PI * 4) * 0.25);
+        };
+      }
+      case 'visible-uv': {
+        this.dipole = new DipoleWavefront(g as unknown as THREE.Scene, 'dipole-pi', 'probe-dipole', origin);
+        this.addLabel(g, 'dipole re-emission (sin\u00b2\u03b8)', 72, -14, 0);
+        return (p) => {
+          const hit = p >= 0.38;
+          orb.visible = !hit;
+          beam.visible = !hit;
+          orb.position.lerpVectors(from, origin, Math.min(1, p / 0.38));
+          if (hit && this.dipole) {
+            const u = (p - 0.38) / 0.62;
+            this.dipole.update(u * 124, 124, probe.energyEv);
+          } else if (this.dipole) {
+            this.dipole.update(0, 124, probe.energyEv);
+          }
+        };
+      }
+      case 'xray': {
+        const scatEnd = new THREE.Vector3(64, 96, 18);
+        const recEnd = new THREE.Vector3(96, -56, -14);
+        const scatBeam = probe.particle === 'photon'
+          ? makeWaveLine(origin, scatEnd, probe.beamColor, 4.5, 7, 48)
+          : makeTrack(origin, scatEnd, probe.beamColor, 0.8);
+        const recTrack = makeTrack(origin, recEnd, 0x4499ff, 0.8);
+        const scatOrb = makeOrb(4.8, probe.beamColor, 0.95);
+        const recOrb = makeOrb(4.4, 0x66bbff, 0.95);
+        g.add(scatBeam, recTrack, scatOrb, recOrb);
+        this.addLabel(scatOrb, `scattered ${sym}`, 0, 12, 0);
+        this.addLabel(recOrb, 'recoil / ionized e\u207b', 0, -12, 0);
+        return (p) => {
+          const hit = p >= 0.4;
+          const u = hit ? (p - 0.4) / 0.6 : 0;
+          orb.visible = !hit;
+          orb.position.lerpVectors(from, origin, Math.min(1, p / 0.4));
+          scatOrb.visible = hit;
+          recOrb.visible = hit;
+          scatOrb.position.lerpVectors(origin, scatEnd, u);
+          recOrb.position.lerpVectors(origin, recEnd, u);
+          (scatBeam.material as THREE.LineBasicMaterial).opacity = hit ? 0.8 : 0.12;
+          (recTrack.material as THREE.LineBasicMaterial).opacity = hit ? 0.8 : 0.12;
+        };
+      }
+      case 'gamma-nuclear': {
+        this.dipole = new DipoleWavefront(g as unknown as THREE.Scene, 'isotropic', 'probe-nuclear-wave', origin);
+        const flash = makeOrb(38, probe.accentColor, 0.32);
+        g.add(flash);
+        this.addLabel(g, 'nuclear giant dipole resonance', 0, -56, 0);
+        return (p) => {
+          const hit = p >= 0.36;
+          const u = hit ? (p - 0.36) / 0.64 : 0;
+          orb.visible = !hit;
+          beam.visible = !hit;
+          orb.position.lerpVectors(from, origin, Math.min(1, p / 0.36));
+          flash.visible = hit;
+          flash.scale.setScalar(1 + Math.sin(u * Math.PI * 5) * 0.22);
+          (flash.material as THREE.MeshBasicMaterial).opacity = (1 - u) * 0.35;
+          if (hit && this.dipole) {
+            this.dipole.update(u * 124, 124, probe.energyEv);
+          } else if (this.dipole) {
+            this.dipole.update(0, 124, probe.energyEv);
+          }
+        };
+      }
+      case 'gev-nucleon': {
+        const scatEnd = new THREE.Vector3(82, 74, 16);
+        const jetA = new THREE.Vector3(96, -24, 28);
+        const jetB = new THREE.Vector3(84, -52, -26);
+        const scatTrack = makeTrack(origin, scatEnd, probe.beamColor, 0.85);
+        const jTrackA = makeTrack(origin, jetA, 0xffaa44, 0.8);
+        const jTrackB = makeTrack(origin, jetB, 0xff6688, 0.75);
+        const scatOrb = makeOrb(4.8, probe.beamColor, 0.95);
+        const jetOrbA = makeOrb(4.6, 0xffcc55, 0.95);
+        const jetOrbB = makeOrb(4.2, 0xff6688, 0.9);
+        g.add(scatTrack, jTrackA, jTrackB, scatOrb, jetOrbA, jetOrbB);
+        this.addLabel(scatOrb, `deflected ${sym}`, 0, 12, 0);
+        this.addLabel(jetOrbA, 'struck quark / hadron jet', 0, -12, 0);
+        return (p) => {
+          const hit = p >= 0.38;
+          const u = hit ? (p - 0.38) / 0.62 : 0;
+          orb.visible = !hit;
+          orb.position.lerpVectors(from, origin, Math.min(1, p / 0.38));
+          scatOrb.visible = hit;
+          jetOrbA.visible = hit;
+          jetOrbB.visible = hit;
+          scatOrb.position.lerpVectors(origin, scatEnd, u);
+          jetOrbA.position.lerpVectors(origin, jetA, u);
+          jetOrbB.position.lerpVectors(origin, jetB, u);
+          (scatTrack.material as THREE.LineBasicMaterial).opacity = hit ? 0.85 : 0.1;
+          (jTrackA.material as THREE.LineBasicMaterial).opacity = hit ? 0.8 : 0.1;
+          (jTrackB.material as THREE.LineBasicMaterial).opacity = hit ? 0.75 : 0.1;
+        };
+      }
+      case 'tev-fermion': {
+        const ring = makeRing(14, 0x66ffcc, 0.9);
+        ring.rotation.x = Math.PI / 2;
+        const outA = new THREE.Vector3(88, 56, 26);
+        const outB = new THREE.Vector3(84, -44, -34);
+        const tA = makeTrack(origin, outA, 0x66ffcc, 0.85);
+        const tB = makeTrack(origin, outB, 0xcc88ff, 0.85);
+        const oA = makeOrb(4.8, 0x66ffcc, 0.95);
+        const oB = makeOrb(4.8, 0xcc88ff, 0.95);
+        g.add(ring, tA, tB, oA, oB);
+        this.addLabel(oA, 'scattered fermion', 0, 12, 0);
+        this.addLabel(oB, 'electroweak boson / pair', 0, -12, 0);
+        return (p) => {
+          const hit = p >= 0.38;
+          const u = hit ? (p - 0.38) / 0.62 : 0;
+          orb.visible = !hit;
+          orb.position.lerpVectors(from, origin, Math.min(1, p / 0.38));
+          ring.visible = hit;
+          oA.visible = hit;
+          oB.visible = hit;
+          ring.scale.setScalar(0.8 + u * 5.2);
+          (ring.material as THREE.LineBasicMaterial).opacity = (1 - u) * 0.9;
+          oA.position.lerpVectors(origin, outA, u);
+          oB.position.lerpVectors(origin, outB, u);
+          (tA.material as THREE.LineBasicMaterial).opacity = hit ? 0.85 : 0.1;
+          (tB.material as THREE.LineBasicMaterial).opacity = hit ? 0.85 : 0.1;
+        };
+      }
+    }
   }
 
   private buildEffect(kind: ReactionEffectKind, g: THREE.Group): (phase: number) => void {

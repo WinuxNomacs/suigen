@@ -12,17 +12,43 @@ import {
 import { openScenarioFile, saveScenarioFile } from '../files';
 import { GENERAL_SCALE_SIMPLIFICATIONS, ScaleBand, formatLengthScale, formatProbeEnergy, formatTimeScale } from '../scale/scaleModel';
 import { REACTION_CHAINS, ReactionChain, ReactionChainId } from '../scale/reactionChains';
+import { PROBE_PRESETS, PROBE_SIMPLIFICATIONS, ProbeParticle, ProbeResult } from '../scale/energyProbe';
 
 type PanelMode = 'gallery' | 'description' | 'particle' | 'scale';
 
+export type ScaleExplorerTab = 'free' | 'energy-probe' | ReactionChainId;
+
 export interface ScalePanelState {
   band: ScaleBand;
+  tab: ScaleExplorerTab;
   chain: ReactionChain | null;
   stepIndex: number;
   playing: boolean;
-  onSelectChain: (id: ReactionChainId | null) => void;
+  probe: ProbeResult | null;
+  probeParticle: ProbeParticle;
+  probeEnergyEv: number;
+  onSelectTab: (tab: ScaleExplorerTab) => void;
   onSelectStep: (index: number) => void;
   onTogglePlay: () => void;
+  onFireProbe: (energyEv: number, particle: ProbeParticle) => void;
+}
+
+const PROBE_UNIT_OPTIONS: ReadonlyArray<[number, string]> = [
+  [1, 'eV'],
+  [1e3, 'keV'],
+  [1e6, 'MeV'],
+  [1e9, 'GeV'],
+  [1e12, 'TeV'],
+];
+
+function splitEnergyUnit(ev: number): { value: number; multiplier: number } {
+  for (let i = PROBE_UNIT_OPTIONS.length - 1; i >= 0; i--) {
+    const [mult] = PROBE_UNIT_OPTIONS[i];
+    if (ev >= mult * 0.999) {
+      return { value: Number((ev / mult).toPrecision(4)), multiplier: mult };
+    }
+  }
+  return { value: Number(ev.toPrecision(4)), multiplier: 1 };
 }
 
 export interface ParticleActions {
@@ -156,6 +182,7 @@ export class InfoPanel {
   private onEnterScaleExplorer?: () => void;
   private onExitScaleExplorer?: () => void;
   private activeScaleKey: string | null = null;
+  private activeProbeSig: string | null = null;
   private particleView: ParticleView | null = null;
 
   private tutorial: Tutorial;
@@ -220,13 +247,21 @@ export class InfoPanel {
     this.onExitScaleExplorer = handlers.onExit;
   }
 
-  /** Displays Scale Explorer details (free zoom or active reaction chain); skips DOM rebuild when unchanged. */
+  /** Displays Scale Explorer details (free zoom, energy probe, or active reaction chain); skips DOM rebuild when unchanged. */
   showScaleBand(state: ScalePanelState): void {
-    const { band, chain, stepIndex, playing } = state;
-    const key = `${band.id}|${chain?.id ?? 'free'}|${stepIndex}|${playing}`;
+    const { band, tab, chain, stepIndex, playing, probe, probeParticle, probeEnergyEv } = state;
+    const probeSig = `${probe?.particle ?? probeParticle}|${probe?.energyEv ?? probeEnergyEv}`;
+    const key = `${band.id}|${tab}|${stepIndex}|${playing}|${probeSig}`;
     if (this.mode === 'scale' && this.activeScaleKey === key) return;
+    // Do not disrupt typing/selecting in the custom energy inputs during background band glides,
+    // while still always updating immediately when the user fires a new probe.
+    if (this.mode === 'scale' && tab === 'energy-probe' && this.activeProbeSig === probeSig && typeof document !== 'undefined') {
+      const active = document.activeElement;
+      if ((active instanceof HTMLInputElement || active instanceof HTMLSelectElement) && active.closest('#probe-form')) return;
+    }
     this.mode = 'scale';
     this.activeScaleKey = key;
+    this.activeProbeSig = probeSig;
     this.particleView = null;
     this.currentScenario = null;
     this.inSandbox = false;
@@ -236,25 +271,109 @@ export class InfoPanel {
       this.renderGallery();
     });
 
-    const tab = (id: ReactionChainId | null, label: string) => {
-      const active = (chain?.id ?? null) === id;
+    const tabBtn = (id: ScaleExplorerTab, label: string) => {
+      const active = tab === id;
       const btn = h('button', {
         type: 'button',
         class: `chain-tab${active ? ' active' : ''}`,
-        'data-chain': id ?? 'free',
+        'data-chain': id,
         'aria-pressed': String(active),
       }, label);
-      btn.addEventListener('click', () => state.onSelectChain(id));
+      btn.addEventListener('click', () => state.onSelectTab(id));
       return btn;
     };
     const tabs = h('div', { id: 'scale-chain-tabs', class: 'scale-chain-tabs' },
-      tab(null, 'Free Zoom'),
-      ...REACTION_CHAINS.map(c => tab(c.id, c.shortLabel)),
+      tabBtn('free', 'Free Zoom'),
+      tabBtn('energy-probe', 'Energy Probe'),
+      ...REACTION_CHAINS.map(c => tabBtn(c.id, c.shortLabel)),
     );
 
     const len = formatLengthScale(band.centerLogM);
     const time = formatTimeScale(band.centerLogM);
-    const probe = formatProbeEnergy(band.centerLogM);
+    const probeScaleE = formatProbeEnergy(band.centerLogM);
+
+    let probeEl: HTMLElement | null = null;
+    if (tab === 'energy-probe') {
+      let chosenParticle: ProbeParticle = probe?.particle ?? probeParticle;
+      const split = splitEnergyUnit(probe?.energyEv ?? probeEnergyEv);
+      const input = h('input', {
+        id: 'probe-energy-input',
+        type: 'number',
+        min: '0.000001',
+        step: 'any',
+        value: String(split.value),
+        'aria-label': 'Probe energy value',
+      }) as HTMLInputElement;
+      const unitSelect = h('select', { id: 'probe-energy-unit', 'aria-label': 'Probe energy unit' },
+        ...PROBE_UNIT_OPTIONS.map(([mult, label]) => h('option', { value: String(mult) }, label)),
+      ) as HTMLSelectElement;
+      unitSelect.value = String(split.multiplier);
+
+      const currentEnergyEv = () => {
+        const val = Number.parseFloat(input.value);
+        const mult = Number(unitSelect.value) || 1;
+        return Number.isFinite(val) && val > 0 ? val * mult : probeEnergyEv;
+      };
+
+      const makeParticleBtn = (p: ProbeParticle, label: string, id: string) => {
+        const btn = h('button', {
+          type: 'button',
+          id,
+          class: `probe-type-btn${chosenParticle === p ? ' active' : ''}`,
+          'aria-pressed': String(chosenParticle === p),
+        }, label);
+        btn.addEventListener('click', () => {
+          chosenParticle = p;
+          state.onFireProbe(currentEnergyEv(), p);
+        });
+        return btn;
+      };
+
+      const presets = h('div', { id: 'probe-presets', class: 'probe-presets' }, ...PROBE_PRESETS.map(pr => {
+        const active = probe !== null && probe.particle === pr.particle && Math.abs(probe.energyEv - pr.energyEv) / pr.energyEv < 0.01;
+        const btn = h('button', {
+          type: 'button',
+          class: `probe-preset-btn${active ? ' active' : ''}`,
+          'data-probe-preset': pr.id,
+          title: pr.shortDesc,
+        }, pr.label);
+        btn.addEventListener('click', () => state.onFireProbe(pr.energyEv, pr.particle));
+        return btn;
+      }));
+
+      const form = h('form', { id: 'probe-form', class: 'probe-form' },
+        h('div', { class: 'probe-input-row' }, input, unitSelect),
+        h('button', { type: 'submit', id: 'probe-fire-btn', class: 'probe-fire-btn' }, 'Fire probe'),
+      );
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const ev = currentEnergyEv();
+        if (Number.isFinite(ev) && ev > 0) state.onFireProbe(ev, chosenParticle);
+      });
+
+      const resultCard = probe ? h('div', { id: 'probe-result', class: 'probe-result' },
+        h('div', { class: 'probe-regime-badge' }, probe.regimeName),
+        h('div', { class: 'probe-target-line', id: 'probe-target-line' }, `Resonates at: ${probe.targetBandName}`),
+        h('div', { class: 'probe-lambda-line', id: 'probe-lambda-line' }, `Wavelength \u03bb = ${probe.wavelengthText}`),
+        probe.passedBandNames.length > 0 && h('div', { class: 'probe-passed-line' }, `Passes through: ${probe.passedBandNames.join(' \u2192 ')}`),
+        h('div', { class: 'chain-step-title' }, probe.interactionTitle),
+        h('p', { class: 'chain-step-narrative' }, probe.explanation),
+        h('div', { class: 'equation chain-equation' },
+          h('span', { class: 'eq-label' }, `${probe.equation.label}: `),
+          h('span', { class: 'eq-tex' }, probe.equation.tex),
+        ),
+      ) : null;
+
+      probeEl = h('div', { id: 'probe-panel', class: 'probe-panel' },
+        h('div', { class: 'probe-type-row' },
+          makeParticleBtn('photon', 'Photon (\u03b3)', 'probe-type-photon'),
+          makeParticleBtn('electron', 'Electron (e\u207b)', 'probe-type-electron'),
+        ),
+        presets,
+        form,
+        resultCard,
+      );
+    }
 
     let chainEl: HTMLElement | null = null;
     if (chain) {
@@ -315,7 +434,7 @@ export class InfoPanel {
         h('ul', {},
           h('li', {}, `Characteristic scale: ${len.human} (${len.power})`),
           h('li', {}, `Characteristic timescale: ~${time.human} (${time.power})`),
-          h('li', {}, `Resolution probe energy (hc/\u03bb): ${probe}`),
+          h('li', {}, `Resolution probe energy (hc/\u03bb): ${probeScaleE}`),
           ...band.constants.map(c => h('li', {}, c)),
         ),
       ),
@@ -327,7 +446,12 @@ export class InfoPanel {
       sciBtn.textContent = sciBox.hidden ? 'Show Science \u25bc' : 'Hide Science \u25b2';
     });
 
-    const simpItems = [...(chain?.simplifications ?? []), ...band.simplifications, ...GENERAL_SCALE_SIMPLIFICATIONS];
+    const simpItems = [
+      ...(tab === 'energy-probe' ? PROBE_SIMPLIFICATIONS : []),
+      ...(chain?.simplifications ?? []),
+      ...band.simplifications,
+      ...GENERAL_SCALE_SIMPLIFICATIONS,
+    ];
     const simp = h('details', { class: 'simplifications' },
       h('summary', {}, 'Simplifications'),
       h('ul', {}, ...simpItems.map(t => h('li', {}, t))),
@@ -336,13 +460,14 @@ export class InfoPanel {
     this.show(
       back,
       tabs,
+      probeEl,
       chainEl,
       h('div', { class: 'desc-header' },
         h('div', { class: 'scale-band-badge', id: 'scale-band-badge' }, `${len.power} \u00b7 ${len.human}`),
         h('div', { class: 'desc-title', id: 'scale-band-title' }, band.name),
         h('div', { class: 'desc-summary' }, band.title),
       ),
-      !chain && h('div', { class: 'desc-sections' },
+      tab === 'free' && h('div', { class: 'desc-sections' },
         h('details', { open: 'true' }, h('summary', {}, 'What you are seeing'), h('p', {}, band.whatsHere)),
         h('details', {}, h('summary', {}, 'Why this scale matters'), h('p', {}, band.whyItMatters)),
       ),

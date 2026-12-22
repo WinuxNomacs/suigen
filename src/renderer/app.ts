@@ -6,7 +6,7 @@ import { particleIdOf } from './particles/ParticleFactory';
 import { SimulationEngine } from './physics/SimulationEngine';
 import { Toolbar } from './ui/Toolbar';
 import { Timeline } from './ui/Timeline';
-import { InfoPanel } from './ui/InfoPanel';
+import { InfoPanel, ScaleExplorerTab } from './ui/InfoPanel';
 import { h } from './ui/dom';
 import { resolveShortcut } from './ui/shortcuts';
 import { ParticleData, ParticleType, Vec3 } from '../shared/types';
@@ -20,7 +20,8 @@ import {
   logMetersToSlider,
   sliderToLogMeters,
 } from './scale/scaleModel';
-import { ReactionChain, ReactionChainId, getReactionChain } from './scale/reactionChains';
+import { ReactionChain, getReactionChain } from './scale/reactionChains';
+import { ProbeParticle, ProbeResult, evaluateProbe } from './scale/energyProbe';
 
 const appEl = document.getElementById('app')!;
 const toolbarEl = document.getElementById('toolbar')!;
@@ -133,27 +134,38 @@ scaleHud.hidden = true;
 viewport.appendChild(scaleHud);
 
 const CHAIN_STEP_DURATION_SEC = 4.5;
+let scaleTab: ScaleExplorerTab = 'free';
 let activeChain: ReactionChain | null = null;
 let chainStepIndex = 0;
 let chainPlaying = false;
 let chainElapsedSec = 0;
+let activeProbe: ProbeResult | null = null;
+let lastProbeParticle: ProbeParticle = 'photon';
+let lastProbeEnergyEv = 100_000;
 
 function syncScalePanel(): void {
   if (!scaleExplorer.isActive()) return;
   infoPanel.showScaleBand({
     band: scaleExplorer.getActiveBand(),
+    tab: scaleTab,
     chain: activeChain,
     stepIndex: chainStepIndex,
     playing: chainPlaying,
-    onSelectChain: selectReactionChain,
+    probe: activeProbe,
+    probeParticle: lastProbeParticle,
+    probeEnergyEv: lastProbeEnergyEv,
+    onSelectTab: selectScaleTab,
     onSelectStep: goToChainStep,
     onTogglePlay: toggleChainPlay,
+    onFireProbe: fireEnergyProbe,
   });
 }
 
 function clearReactionChain(): void {
-  if (!activeChain && !chainPlaying) return;
+  if (scaleTab === 'free' && !activeChain && !activeProbe && !chainPlaying) return;
+  scaleTab = 'free';
   activeChain = null;
+  activeProbe = null;
   chainStepIndex = 0;
   chainPlaying = false;
   chainElapsedSec = 0;
@@ -172,13 +184,30 @@ function goToChainStep(index: number): void {
   syncScalePanel();
 }
 
-function selectReactionChain(id: ReactionChainId | null): void {
-  if (!id) {
+function fireEnergyProbe(energyEv: number, particle: ProbeParticle): void {
+  scaleTab = 'energy-probe';
+  activeChain = null;
+  chainPlaying = false;
+  lastProbeParticle = particle;
+  lastProbeEnergyEv = energyEv;
+  activeProbe = evaluateProbe(energyEv, particle);
+  scaleExplorer.fireProbe(activeProbe, true);
+  syncScalePanel();
+}
+
+function selectScaleTab(tab: ScaleExplorerTab): void {
+  if (tab === 'free') {
     clearReactionChain();
     return;
   }
-  const chain = getReactionChain(id);
+  if (tab === 'energy-probe') {
+    fireEnergyProbe(lastProbeEnergyEv, lastProbeParticle);
+    return;
+  }
+  const chain = getReactionChain(tab);
   if (!chain) return;
+  scaleTab = tab;
+  activeProbe = null;
   activeChain = chain;
   chainPlaying = false;
   chainElapsedSec = 0;
@@ -238,7 +267,9 @@ function enterScaleExplorer(): void {
   engine.pause();
   clearSelection();
   engine.loadScenario([], []);
+  scaleTab = 'free';
   activeChain = null;
+  activeProbe = null;
   chainStepIndex = 0;
   chainPlaying = false;
   chainElapsedSec = 0;
@@ -259,7 +290,9 @@ function enterScaleExplorer(): void {
 
 function exitScaleExplorer(): void {
   if (!scaleExplorer.isActive()) return;
+  scaleTab = 'free';
   activeChain = null;
+  activeProbe = null;
   chainPlaying = false;
   scaleExplorer.exit();
   appEl.classList.remove('scale-mode');

@@ -10,6 +10,7 @@ import {
 } from './scaleModel';
 import { BuiltScaleBand, buildAllScaleBands, setBandLabelsVisible, setBandOpacity, setBandScale } from './ScaleBands';
 import { ReactionEffectKind } from './reactionChains';
+import { ProbeResult } from './energyProbe';
 import { ReactionOverlay } from './ReactionOverlay';
 
 /** Normalized world extent framed by SceneManager while in Scale Explorer mode. */
@@ -24,6 +25,7 @@ export class ScaleExplorer {
   private overlay: ReactionOverlay;
   private active = false;
   private labelsVisible = true;
+  private activeProbe: ProbeResult | null = null;
   private logMeters = SCALE_MAX_LOG_M;
   private targetLogMeters = SCALE_MAX_LOG_M;
   private elapsedSec = 0;
@@ -66,11 +68,28 @@ export class ScaleExplorer {
 
   exit(): void {
     this.active = false;
+    this.activeProbe = null;
     this.root.visible = false;
     this.overlay.setEffect(null);
     if (this.bands) {
       for (const built of this.bands.values()) setBandLabelsVisible(built, false, 0);
     }
+  }
+
+  /** Fires an interactive energy probe from the macro edge smoothly down to its resonant scale band. */
+  fireProbe(probe: ProbeResult | null, startFromMacro = true): void {
+    this.activeProbe = probe;
+    if (!probe) {
+      this.overlay.setProbe(null, false);
+      return;
+    }
+    if (startFromMacro && probe.targetLogMeters < SCALE_MAX_LOG_M - 0.5) {
+      this.logMeters = SCALE_MAX_LOG_M;
+      this.lastAppliedLogMeters = NaN;
+    }
+    this.targetLogMeters = probe.targetLogMeters;
+    this.syncProbeOverlay();
+    if (this.active) this.applyScale();
   }
 
   /** Shows or hides all 3D labels inside Scale Explorer (synced with the top-right Labels toggle / L key). */
@@ -82,6 +101,7 @@ export class ScaleExplorer {
 
   /** Sets or clears the 3D animated reaction overlay for the current reaction-chain step. */
   setReactionEffect(effect: ReactionEffectKind | null): void {
+    this.activeProbe = null;
     this.overlay.setEffect(effect);
   }
 
@@ -133,6 +153,7 @@ export class ScaleExplorer {
     if (this.logMeters !== this.lastAppliedLogMeters) {
       this.applyScale();
     }
+    this.syncProbeOverlay();
 
     for (const built of this.bands.values()) {
       if (built.group.visible && built.animate) {
@@ -140,6 +161,12 @@ export class ScaleExplorer {
       }
     }
     this.overlay.update(deltaSec);
+  }
+
+  private syncProbeOverlay(): void {
+    if (!this.activeProbe) return;
+    const inTransit = Math.abs(this.logMeters - this.activeProbe.targetLogMeters) > 0.45;
+    this.overlay.setProbe(this.activeProbe, inTransit);
   }
 
   private ensureBuilt(): void {

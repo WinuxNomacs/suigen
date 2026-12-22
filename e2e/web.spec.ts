@@ -261,8 +261,24 @@ test.describe('Suigen web UI', () => {
     await expect(page.locator('#chain-stepper')).toContainText('sin^2(theta)');
     await expect(page.locator('#scale-band-title')).toHaveText('Single Atom', { timeout: 5_000 });
 
+    // Interactive energy-probe sandbox: fire preset & custom probe energies
+    await page.locator('#scale-chain-tabs button[data-chain="energy-probe"]').click();
+    await expect(page.locator('#probe-panel')).toBeVisible();
+    await page.locator('#probe-presets button[data-probe-preset="dis"]').click();
+    await expect(page.locator('#probe-target-line')).toContainText('Inside a Nucleon');
+    await expect(page.locator('#scale-band-title')).toHaveText('Inside a Nucleon (Quarks & Gluons)', { timeout: 5_000 });
+
+    // Switch to Photon and fire custom 15 MeV nuclear gamma probe
+    await page.locator('#probe-type-photon').click();
+    await page.locator('#probe-energy-input').fill('15');
+    await page.locator('#probe-energy-unit').selectOption('1000000');
+    await page.locator('#probe-fire-btn').click();
+    await expect(page.locator('#probe-target-line')).toContainText('Atomic Nucleus');
+    await expect(page.locator('#scale-band-title')).toHaveText('Atomic Nucleus', { timeout: 5_000 });
+
     await page.locator('#scale-chain-tabs button[data-chain="free"]').click();
     await expect(page.locator('#chain-stepper')).toBeHidden();
+    await expect(page.locator('#probe-panel')).toBeHidden();
 
     // Back to gallery restores normal toolbar and timeline
     await page.locator('#back-to-gallery').click();

@@ -762,9 +762,10 @@ body {
   font-size: 11px;
 }
 
-/* Reaction chains inside Scale Explorer */
+/* Reaction chains & energy probe inside Scale Explorer */
 .scale-chain-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 4px;
   margin-bottom: 10px;
 }
@@ -908,4 +909,130 @@ body {
   border-color: rgba(255, 200, 90, 0.65);
   background: rgba(28, 20, 10, 0.82);
   color: #ffe299;
+}
+
+/* Energy-probe sandbox inside Scale Explorer */
+.probe-panel {
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid #2b4a68;
+  border-radius: 7px;
+  background: #111c2d;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.probe-type-row {
+  display: flex;
+  gap: 5px;
+}
+.probe-type-btn {
+  flex: 1 1 0;
+  padding: 5px 6px;
+  border: 1px solid #334663;
+  border-radius: 4px;
+  background: #161f33;
+  color: #abc;
+  font-size: 11px;
+  cursor: pointer;
+}
+.probe-type-btn.active {
+  border-color: #66ffcc;
+  background: #143638;
+  color: #eafffa;
+  font-weight: 600;
+}
+.probe-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.probe-preset-btn {
+  padding: 4px 6px;
+  border: 1px solid #2b3c56;
+  border-radius: 4px;
+  background: #151c2e;
+  color: #bdd;
+  font-size: 11px;
+  font-family: monospace;
+  cursor: pointer;
+  text-align: center;
+}
+.probe-preset-btn:hover { background: #1e2a44; color: #eef; }
+.probe-preset-btn.active {
+  border-color: #66ddff;
+  background: #173a52;
+  color: #fff;
+}
+.probe-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.probe-input-row {
+  display: flex;
+  gap: 5px;
+}
+.probe-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid #3b4f6e;
+  border-radius: 4px;
+  background: #0d1422;
+  color: #eef;
+  font-family: monospace;
+  font-size: 12px;
+}
+.probe-input-row select {
+  padding: 4px 5px;
+  border: 1px solid #3b4f6e;
+  border-radius: 4px;
+  background: #0d1422;
+  color: #8ce4ff;
+  font-family: monospace;
+  font-size: 11px;
+}
+.probe-fire-btn {
+  padding: 5px 10px;
+  border: 1px solid #4fa8cc;
+  border-radius: 4px;
+  background: #163d54;
+  color: #eefaff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.probe-fire-btn:hover { background: #1d506d; }
+.probe-result {
+  padding-top: 8px;
+  border-top: 1px solid #22354e;
+}
+.probe-regime-badge {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #173444;
+  border: 1px solid #3d88aa;
+  color: #8eeeff;
+  font-size: 10px;
+  font-weight: 600;
+}
+.probe-target-line {
+  font-size: 11px;
+  font-weight: 600;
+  color: #d8eeff;
+  margin-bottom: 2px;
+}
+.probe-lambda-line {
+  font-family: monospace;
+  font-size: 11px;
+  color: #88ddff;
+  margin-bottom: 4px;
+}
+.probe-passed-line {
+  font-size: 10px;
+  color: #89a0b8;
+  margin-bottom: 6px;
 }
