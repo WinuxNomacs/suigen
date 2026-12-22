@@ -52,8 +52,29 @@ describe('scenario validation catches mistakes', () => {
 
   it('an event that refers to a missing particle', () => {
     const s = clone(RAW_PRESETS['compton-scattering']) as { events: Array<Record<string, unknown>> };
-    s.events[1].targetId = 'nobody';
-    expect(problemsOf(s).join()).toMatch(/no particle nobody/);
+    s.events[1].electronId = 'nobody';
+    expect(problemsOf(s).join()).toMatch(/no electron nobody/);
+  });
+
+  it('a Compton scatter event that violates energy, momentum, or speed', () => {
+    const base = () => clone(RAW_PRESETS['compton-scattering']) as { events: Array<Record<string, any>> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const wrongE = base();
+    wrongE.events[1].photon.energy = 90000;
+    expect(problemsOf(wrongE).join()).toMatch(/does not match Compton formula/);
+
+    const wrongDir = base();
+    wrongDir.events[1].electron.direction = { x: 1, y: 0, z: 0 };
+    expect(problemsOf(wrongDir).join()).toMatch(/do not conserve momentum/);
+
+    const wrongSpeed = base();
+    wrongSpeed.events[1].electron.speed = 0.5;
+    expect(problemsOf(wrongSpeed).join()).toMatch(/recoil electron speed/);
+  });
+
+  it('a Z > 1 transition checks energy against Z^2 scaling', () => {
+    const s = clone(RAW_PRESETS['helium-ion']) as { events: Array<Record<string, any>> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    s.events[0].particle.energy = 10.1987; // hydrogen energy, too small for He+ (Z = 2)
+    expect(problemsOf(s).join()).toMatch(/does not match 1s -> 2p \(40\.795 eV\)/);
   });
 
   it('a move event for a missing or moving particle', () => {
@@ -129,11 +150,12 @@ describe('scenario validation catches mistakes', () => {
 
 describe('Compton scenario physics', () => {
   const s = loadPreset('compton-scattering')!;
-  const spawned = (id: string) => s.events.find(e => e.action === 'spawn' && e.particle?.id === id)!.particle!;
+  const incoming = s.events.find(e => e.action === 'spawn' && e.particle?.id === 'photon1')!.particle!;
+  const scatter = s.events.find(e => e.action === 'scatter')!;
   const mc2 = (ELECTRON_MASS * SPEED_OF_LIGHT ** 2) / EV_TO_JOULES; // 510,998.95 eV
-  const E = spawned('photon1').energy!;
-  const scattered = spawned('photon2');
-  const electron = spawned('e2');
+  const E = incoming.energy!;
+  const scattered = scatter.photon!;
+  const electron = scatter.electron!;
   const theta = Math.PI / 2; // photon1 along +x, photon2 along +y
 
   it('scattered photon energy follows the Compton formula', () => {
@@ -197,6 +219,34 @@ describe('numbers in scenario text', () => {
     const cloudPm = (2 * orbitalRadius({ n: 1, l: 0, m: 0 })) / 1000;
     expect(text('deuterium-formation')).toContain(`about ${Math.round(pm / 10) * 10} pm long`);
     expect(text('deuterium-formation')).toContain(`${Math.round(cloudPm)} pm across`);
+  });
+
+  it('Balmer-alpha (3d -> 2p) energy, wavelength, and 3d radius match computed values', () => {
+    const gap = energyLevel(3) - energyLevel(2);
+    const lamNm = (PLANCK_CONSTANT * SPEED_OF_LIGHT / (gap * EV_TO_JOULES)) * 1e9;
+    const r3dPm = orbitalRadius({ n: 3, l: 2, m: 0 }) / 1000;
+    expect(text('balmer-alpha')).toContain(`${gap.toFixed(4)} eV`);
+    expect(text('balmer-alpha')).toContain(`${lamNm.toFixed(1)} nm`);
+    expect(text('balmer-alpha')).toContain(`${Math.round(r3dPm)} pm`);
+  });
+
+  it('He+ (Z = 2) gap, wavelength, and contracted cloud radii match computed values', () => {
+    const gap = energyLevel(2, 2) - energyLevel(1, 2);
+    const lamNm = (PLANCK_CONSTANT * SPEED_OF_LIGHT / (gap * EV_TO_JOULES)) * 1e9;
+    const r1sPm = orbitalRadius({ n: 1, l: 0, m: 0 }, 2) / 1000;
+    const r2pPm = orbitalRadius({ n: 2, l: 1, m: 0 }, 2) / 1000;
+    expect(text('helium-ion')).toContain(`${gap.toFixed(2)} eV`);
+    expect(text('helium-ion')).toContain(`${lamNm.toFixed(2)} nm`);
+    expect(text('helium-ion')).toContain(`${r1sPm.toFixed(1)} pm`);
+    expect(text('helium-ion')).toContain(`${r2pPm.toFixed(1)} pm`);
+  });
+
+  it('stimulated emission keeps the incoming photon and emits a second parallel photon', () => {
+    const s = loadPreset('stimulated-emission')!;
+    const spawn = s.events.find(e => e.action === 'spawn')!.particle!;
+    const emit = s.events.find(e => e.action === 'emit')!.particle!;
+    expect(emit.energy).toBeCloseTo(spawn.energy!, 4);
+    expect(emit.direction).toEqual(spawn.direction);
   });
 });
 

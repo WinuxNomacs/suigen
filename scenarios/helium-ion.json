@@ -1,0 +1,75 @@
+{
+  "name": "Helium Ion (He⁺)",
+  "description": "A singly ionized helium atom (Z = 2) absorbs a 40.8 eV extreme-UV photon, jumping from 1s to 2p",
+  "layman": {
+    "title": "Twice the Pull, Four Times the Energy",
+    "summary": "Compare hydrogen with a helium ion: doubling the nuclear charge shrinks the cloud in half and quadruples every energy jump",
+    "sections": {
+      "whatsHappening": "A singly ionized helium atom (He⁺) has 2 protons and 2 neutrons in its nucleus, but only 1 electron left around it. With twice the positive charge pulling on that lone electron, the electron cloud is pulled to half the width of a hydrogen atom, and its energy levels are four times deeper. An incoming 40.8 eV extreme-ultraviolet photon matches the jump from 1s to 2p — four times hydrogen's 10.2 eV gap.",
+      "whyItMatters": "Singly ionized helium is abundant in the Sun's outer atmosphere (the chromosphere and corona) and in hot stars. NASA's Solar Dynamics Observatory photographs the Sun at this exact 30.4 nm wavelength to map solar flares and prominences.",
+      "whatToWatch": "Compare the cloud size with Hydrogen Ground State: the 1s cloud's 90% boundary is 70.4 pm (half of hydrogen's 141 pm), and after absorption the 2p cloud reaches 211.5 pm (half of hydrogen's 423 pm). Watch the Energy Levels diagram on the right: every level sits four times deeper than in hydrogen.",
+      "funFact": "Because He⁺ has only one electron, the exact same Schrödinger equation that solves hydrogen also solves He⁺, Li²⁺, and even U⁹¹⁺ (uranium stripped of 91 of its 92 electrons), simply by scaling with the nuclear charge Z."
+    }
+  },
+  "scientific": {
+    "narrative": "A hydrogen-like helium ion (He⁺, Z = 2) with one electron in the 1s ground state absorbs an extreme-ultraviolet photon at the He II Lyman-alpha transition (1s → 2p). For a single-electron ion of nuclear charge Z, orbital radii scale as 1/Z (1s 90% boundary 2.66 a₀ / 2 = 70.4 pm; 2p 90% boundary 7.99 a₀ / 2 = 211.5 pm) and non-relativistic Bohr energies scale as Z²: E_n = -Z² E_H / n². The ground-state binding energy is 54.39 eV (4 × 13.598 eV) and the 1s → 2p gap is 40.79 eV (λ = 30.39 nm).",
+    "equations": [
+      {
+        "label": "Hydrogen-like energy levels",
+        "tex": "E_n = -Z² × 13.598 eV / n²  (Z = 2: E₁ = -54.39 eV, E₂ = -13.60 eV)"
+      },
+      {
+        "label": "He II Lyman-alpha gap",
+        "tex": "ΔE = E₂ - E₁ = 40.79 eV,  λ = hc / ΔE = 30.39 nm"
+      },
+      {
+        "label": "Orbital radius scaling",
+        "tex": "r(Z) = r(H) / Z  (1s 90%: 70.4 pm, 2p 90%: 211.5 pm)"
+      }
+    ],
+    "constants": [
+      "Nuclear charge: Z = 2 (He-4 nucleus)",
+      "He⁺ 1s binding energy: 54.39 eV (model; 54.42 eV with He-4 reduced mass)",
+      "He II Lyman-alpha: 40.79 eV (30.39 nm, extreme UV)",
+      "90% cloud radii: 70.4 pm (1s), 211.5 pm (2p)"
+    ]
+  },
+  "particles": [
+    { "type": "proton", "position": { "x": -1.5, "y": 0, "z": 0 } },
+    { "type": "proton", "position": { "x": 1.5, "y": 0, "z": 0 } },
+    { "type": "neutron", "position": { "x": 0, "y": -1.5, "z": 0 } },
+    { "type": "neutron", "position": { "x": 0, "y": 1.5, "z": 0 } },
+    {
+      "id": "e1",
+      "type": "electron",
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "orbital": { "n": 1, "l": 0, "m": 0 },
+      "effectiveCharge": 2
+    }
+  ],
+  "events": [
+    {
+      "time": 0,
+      "action": "spawn",
+      "particle": {
+        "id": "photon1",
+        "type": "photon",
+        "position": { "x": -350000, "y": 0, "z": 0 },
+        "direction": { "x": 1, "y": 0, "z": 0 },
+        "energy": 40.7949
+      }
+    },
+    {
+      "time": 70,
+      "action": "absorb",
+      "photonId": "photon1",
+      "electronId": "e1",
+      "targetOrbital": { "n": 2, "l": 1, "m": 0 }
+    }
+  ],
+  "simplifications": [
+    "Energy levels use E_n = -Z² × 13.598 eV / n² with hydrogen's reduced mass. Using the heavier He-4 nucleus shifts the real He II Lyman-alpha line up by 0.017 eV (to 40.811 eV, 30.38 nm).",
+    "The photon is absorbed when it reaches the nucleus. Real absorption has no single point of impact."
+  ],
+  "extent": 260000
+}

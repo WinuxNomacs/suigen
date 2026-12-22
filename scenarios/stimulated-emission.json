@@ -1,0 +1,76 @@
+{
+  "name": "Stimulated Emission",
+  "description": "A passing 10.2 eV photon triggers an excited 2p hydrogen atom to emit a second identical photon in the same direction",
+  "layman": {
+    "title": "How Lasers Amplify Light",
+    "summary": "Watch one photon pass an excited atom and leave with an identical twin traveling side by side",
+    "sections": {
+      "whatsHappening": "This hydrogen atom starts already excited in the 2p orbital. An incoming 10.2 eV photon — matching the exact gap down to 1s — passes through the atom. Instead of being absorbed, it nudges the excited electron to drop down to 1s immediately, releasing a second 10.2 eV photon moving in the exact same direction and in step with the first. One photon went in; two identical photons come out.",
+      "whyItMatters": "Stimulated emission is the engine behind every laser (Light Amplification by Stimulated Emission of Radiation). When many atoms are kept excited inside a mirrored cavity, one photon triggers two, two trigger four, and a cascade builds an intense, razor-sharp beam of coherent light.",
+      "whatToWatch": "Follow the incoming yellow photon from the left toward the dumbbell-shaped 2p cloud. At impact, the cloud collapses to the round 1s ground state and a second matching 10.2 eV photon joins the first, traveling parallel to the right.",
+      "funFact": "Einstein predicted stimulated emission in 1917 — 43 years before Theodore Maiman built the first working ruby laser in 1960 — by proving that thermal equilibrium between light and matter is impossible without it."
+    }
+  },
+  "scientific": {
+    "narrative": "An incident Lyman-alpha photon (E = 10.1987 eV, λ = 121.57 nm) interacts with a hydrogen atom already in the excited 2p state (n = 2, l = 1, m = 0). By Einstein's theory of radiation, the stimulated emission coefficient B₂₁ satisfies g₂ B₂₁ = g₁ B₁₂: the passing electromagnetic wave drives the 2p → 1s electric dipole transition, emitting a second photon into the same field mode (identical energy, direction, phase, and polarization) while the original photon continues undisturbed.",
+    "equations": [
+      {
+        "label": "Stimulated transition",
+        "tex": "H(2p) + γ(10.2 eV) → H(1s) + 2γ(10.2 eV)"
+      },
+      {
+        "label": "Einstein B relation",
+        "tex": "g₂ B₂₁ = g₁ B₁₂  (stimulated emission vs absorption)"
+      },
+      {
+        "label": "Photon energy",
+        "tex": "E = E₂ - E₁ = 10.1987 eV,  λ = 121.57 nm"
+      }
+    ],
+    "constants": [
+      "Incident and emitted photon energy: 10.1987 eV",
+      "Wavelength: 121.57 nm (Lyman-alpha)",
+      "2p energy: -3.400 eV; 1s energy: -13.598 eV"
+    ]
+  },
+  "particles": [
+    { "type": "proton", "position": { "x": 0, "y": 0, "z": 0 } },
+    {
+      "id": "e1",
+      "type": "electron",
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "orbital": { "n": 2, "l": 1, "m": 0 }
+    }
+  ],
+  "events": [
+    {
+      "time": 0,
+      "action": "spawn",
+      "particle": {
+        "id": "photon1",
+        "type": "photon",
+        "position": { "x": -600000, "y": 0, "z": 0 },
+        "direction": { "x": 1, "y": 0, "z": 0 },
+        "energy": 10.1987
+      }
+    },
+    {
+      "time": 120,
+      "action": "emit",
+      "electronId": "e1",
+      "targetOrbital": { "n": 1, "l": 0, "m": 0 },
+      "particle": {
+        "id": "photon2",
+        "type": "photon",
+        "position": { "x": 0, "y": 35000, "z": 0 },
+        "direction": { "x": 1, "y": 0, "z": 0 },
+        "energy": 10.1987
+      }
+    }
+  ],
+  "simplifications": [
+    "The emitted photon is offset slightly vertically (35 pm) so both parallel outgoing photons remain visibly distinct; in reality both occupy the same electromagnetic field mode (identical direction, frequency, and phase).",
+    "Stimulated emission is probabilistic for a single passing photon; this scenario shows the stimulated outcome to contrast with spontaneous emission."
+  ],
+  "extent": 450000
+}

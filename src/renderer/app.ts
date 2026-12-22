@@ -24,7 +24,7 @@ engine.setOnLoad(() => {
 
 const toolbar = new Toolbar();
 const timeline = new Timeline(engine);
-const infoPanel = new InfoPanel(document.getElementById('info-panel')!, engine);
+const infoPanel = new InfoPanel(document.getElementById('info-panel')!, engine, () => toolbar.getPhotonEnergy());
 
 // Add color legend to viewport
 const legend = document.createElement('div');

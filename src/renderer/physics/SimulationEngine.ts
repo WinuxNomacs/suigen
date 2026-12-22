@@ -27,7 +27,7 @@ type Hit = { time: number; photonId: string; electronId: string } & (
 
 export interface TimelineMarker {
   time: number;
-  action: 'absorb' | 'emit' | 'ionize' | 'capture';
+  action: 'absorb' | 'emit' | 'ionize' | 'capture' | 'scatter';
   label: string;
 }
 
@@ -124,6 +124,11 @@ export class SimulationEngine {
     return this.extent;
   }
 
+  /** Current live particles in the scene (read-only view for UI diagrams). */
+  getParticles(): ParticleData[] {
+    return this.particleManager.getAllParticles();
+  }
+
   getRealTime(): RealTime {
     return realTime(this.state.time, FS_PER_TICK, this.compressions);
   }
@@ -142,6 +147,8 @@ export class SimulationEngine {
         events.push({ time: e.time, action: 'ionize', label: 'Ionization' });
       } else if (e.action === 'capture') {
         events.push({ time: e.time, action: 'capture', label: 'Neutron capture (n + p \u2192 d + \u03b3)' });
+      } else if (e.action === 'scatter') {
+        events.push({ time: e.time, action: 'scatter', label: 'Compton scattering' });
       }
     }
     return {
@@ -245,6 +252,11 @@ export class SimulationEngine {
     let end = limit / LIGHT_SPEED_FM_PER_TICK;
     const removedAt = new Map<string, number>();
     for (const e of this.events) {
+      if (e.action === 'scatter') {
+        if (e.photonId && !removedAt.has(e.photonId)) removedAt.set(e.photonId, e.time);
+        if (e.electronId && !removedAt.has(e.electronId)) removedAt.set(e.electronId, e.time);
+        continue;
+      }
       const id = e.action === 'remove' ? e.targetId
         : e.action === 'absorb' || e.action === 'ionize' ? e.photonId
         : e.action === 'capture' ? e.neutronId : undefined;
@@ -266,6 +278,10 @@ export class SimulationEngine {
     for (const e of this.events) {
       end = Math.max(end, e.time);
       if (e.action === 'spawn' || e.action === 'emit' || e.action === 'capture' || e.action === 'ionize') consider(e.particle, e.time);
+      if (e.action === 'scatter') {
+        consider(e.photon, e.time);
+        consider(e.electron, e.time);
+      }
     }
     return end;
   }
@@ -540,8 +556,9 @@ export class SimulationEngine {
       const sNow = this.distanceAt(m, from); // distance travelled at `from`
       for (const electron of electrons) {
         const orbital = electron.orbital!;
-        const target = findTransition(orbital, photon.energy);
-        const kinetic = target || (electron.effectiveCharge ?? 1) !== 1 ? null : ionizationKineticEnergy(photon.energy, orbital.n);
+        const Z = electron.effectiveCharge ?? 1;
+        const target = findTransition(orbital, photon.energy, Z);
+        const kinetic = target ? null : ionizationKineticEnergy(photon.energy, orbital.n, Z);
         const ionizes = kinetic !== null;
         if (!target && !ionizes) continue;
         const R = orbitalRadius(orbital, electron.effectiveCharge);
@@ -742,6 +759,18 @@ export class SimulationEngine {
         ids.push(this.spawn({ ...event.particle, type: 'photon', position: { ...proton.position } }, event.time).id);
         break;
       }
+      case 'scatter': {
+        const photon = event.photonId ? this.particleManager.getParticle(event.photonId)?.data : undefined;
+        const electron = event.electronId ? this.particleManager.getParticle(event.electronId)?.data : undefined;
+        if (!photon || !electron || !event.photon || !event.electron) break;
+        const at = { ...electron.position };
+        this.remove(photon.id);
+        this.remove(electron.id);
+        ids.push(photon.id, electron.id);
+        ids.push(this.spawn({ ...event.photon, type: 'photon', position: at }, event.time).id);
+        ids.push(this.spawn({ ...event.electron, type: 'electron', position: at, orbital: undefined }, event.time).id);
+        break;
+      }
       case 'remove': {
         if (event.targetId && this.particleManager.getParticle(event.targetId)) {
           this.remove(event.targetId);
@@ -775,5 +804,5 @@ function randomDirection(): Vec3 {
 }
 
 function eventIds(e: ScenarioEvent): Array<string | undefined> {
-  return [e.particle?.id, e.targetId, e.photonId, e.electronId, e.neutronId, e.protonId];
+  return [e.particle?.id, e.photon?.id, e.electron?.id, e.targetId, e.photonId, e.electronId, e.neutronId, e.protonId];
 }

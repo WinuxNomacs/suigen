@@ -1,7 +1,9 @@
 // Physics consistency checks for a scenario that already passed ScenarioSchema.
 // Replays the event list and reports anything the engine would show that contradicts the physics.
-import { OrbitalState, ParticleData, ParticleType, Scenario } from '../../shared/types';
-import { ABSORPTION_TOLERANCE_EV, CAPTURE_GAMMA_TOLERANCE_EV, NP_CAPTURE_GAMMA_EV } from '../../shared/constants';
+import { OrbitalState, ParticleData, ParticleType, Scenario, Vec3 } from '../../shared/types';
+import {
+  ABSORPTION_TOLERANCE_EV, CAPTURE_GAMMA_TOLERANCE_EV, ELECTRON_REST_ENERGY_EV, NP_CAPTURE_GAMMA_EV,
+} from '../../shared/constants';
 import { electronSpeed } from '../physics/SimulationEngine';
 import { energyLevel, ionizationKineticEnergy } from '../physics/transitions';
 
@@ -14,6 +16,7 @@ interface Alive {
   type: ParticleType;
   orbital?: OrbitalState;
   energy?: number;
+  direction?: Vec3;
   moving?: boolean;
   bound?: boolean; // a nucleon already in a nucleus (after a capture)
   effectiveCharge?: number;
@@ -50,7 +53,14 @@ export function checkScenarioPhysics(s: Scenario): string[] {
   s.particles.forEach((p, i) => {
     const id = p.id ?? `s${i}`;
     checkParticle(p, 0, `particle ${id}`);
-    alive.set(id, { type: p.type, orbital: p.orbital, energy: p.energy, moving: !!p.direction, effectiveCharge: p.effectiveCharge });
+    alive.set(id, {
+      type: p.type,
+      orbital: p.orbital,
+      energy: p.energy,
+      direction: p.direction,
+      moving: !!p.direction,
+      effectiveCharge: p.effectiveCharge,
+    });
   });
 
   const events = [...s.events].sort((a, b) => a.time - b.time);
@@ -62,7 +72,14 @@ export function checkScenarioPhysics(s: Scenario): string[] {
         checkParticle(e.particle, e.time, where);
         if (e.particle.id) {
           if (alive.has(e.particle.id)) problems.push(`${where}: id ${e.particle.id} already exists`);
-          alive.set(e.particle.id, { type: e.particle.type, orbital: e.particle.orbital, energy: e.particle.energy, moving: !!e.particle.direction });
+          alive.set(e.particle.id, {
+            type: e.particle.type,
+            orbital: e.particle.orbital,
+            energy: e.particle.energy,
+            direction: e.particle.direction,
+            moving: !!e.particle.direction,
+            effectiveCharge: e.particle.effectiveCharge,
+          });
         }
         break;
       }
@@ -104,7 +121,7 @@ export function checkScenarioPhysics(s: Scenario): string[] {
         if (!photon || photon.type !== 'photon') { problems.push(`${where}: no photon ${e.photonId}`); break; }
         if (!electron?.orbital) { problems.push(`${where}: no bound electron ${e.electronId}`); break; }
         if (!e.targetOrbital) break;
-        problems.push(...checkTransition(where, electron.orbital, e.targetOrbital, photon.energy, 'absorb'));
+        problems.push(...checkTransition(where, electron.orbital, e.targetOrbital, photon.energy, 'absorb', electron.effectiveCharge ?? 1));
         electron.orbital = e.targetOrbital;
         alive.delete(e.photonId!);
         break;
@@ -116,11 +133,11 @@ export function checkScenarioPhysics(s: Scenario): string[] {
         if (!electron?.orbital) { problems.push(`${where}: no bound electron ${e.electronId}`); break; }
         if (!e.particle) break;
         if (e.particle.type !== 'electron') problems.push(`${where}: ionization frees an electron`);
-        if ((electron.effectiveCharge ?? 1) !== 1) problems.push(`${where}: ionization energies are only checked for hydrogen (Z = 1)`);
+        const Z = electron.effectiveCharge ?? 1;
         const E = photon.energy ?? 0;
-        const expected = ionizationKineticEnergy(E, electron.orbital.n);
+        const expected = ionizationKineticEnergy(E, electron.orbital.n, Z);
         if (expected === null) {
-          problems.push(`${where}: photon energy ${E} eV is below the ${fmt(electron.orbital)} binding energy (${(-energyLevel(electron.orbital.n)).toFixed(3)} eV)`);
+          problems.push(`${where}: photon energy ${E} eV is below the ${fmt(electron.orbital)} binding energy (${(-energyLevel(electron.orbital.n, Z)).toFixed(3)} eV)`);
         } else {
           const T = e.particle.energy;
           if (T === undefined || Math.abs(T - expected) > 1e-3) {
@@ -159,14 +176,66 @@ export function checkScenarioPhysics(s: Scenario): string[] {
         if (!e.targetOrbital || !e.particle) break;
         if (e.particle.type !== 'photon') problems.push(`${where}: an emitted particle must be a photon`);
         checkParticle(e.particle, e.time, where);
-        problems.push(...checkTransition(where, electron.orbital, e.targetOrbital, e.particle.energy, 'emit'));
+        problems.push(...checkTransition(where, electron.orbital, e.targetOrbital, e.particle.energy, 'emit', electron.effectiveCharge ?? 1));
         electron.orbital = e.targetOrbital;
-        if (e.particle.id) alive.set(e.particle.id, { type: 'photon', energy: e.particle.energy, moving: true });
+        if (e.particle.id) alive.set(e.particle.id, { type: 'photon', energy: e.particle.energy, direction: e.particle.direction, moving: true });
+        break;
+      }
+      case 'scatter': {
+        const photon = e.photonId ? alive.get(e.photonId) : undefined;
+        const electron = e.electronId ? alive.get(e.electronId) : undefined;
+        if (!photon || photon.type !== 'photon') { problems.push(`${where}: no photon ${e.photonId}`); break; }
+        if (!electron || electron.type !== 'electron') { problems.push(`${where}: no electron ${e.electronId}`); break; }
+        if (electron.orbital) problems.push(`${where}: Compton scattering applies to a free electron at rest`);
+        if (!e.photon || !e.electron) break;
+        if (e.photon.type !== 'photon') problems.push(`${where}: scattered photon must be a photon`);
+        if (e.electron.type !== 'electron') problems.push(`${where}: recoiling particle must be an electron`);
+        checkParticle(e.photon, e.time, `${where} (photon)`);
+        checkParticle(e.electron, e.time, `${where} (electron)`);
+
+        const E = photon.energy;
+        const outE = e.photon.energy;
+        const T = e.electron.energy;
+        if (E === undefined || !photon.direction || !e.photon.direction || !e.electron.direction || outE === undefined || T === undefined) {
+          problems.push(`${where}: scatter requires incoming and outgoing directions and energies`);
+        } else {
+          const uIn = unitVec(photon.direction);
+          const uOut = unitVec(e.photon.direction);
+          const uEl = unitVec(e.electron.direction);
+          const cosTheta = Math.max(-1, Math.min(1, uIn.x * uOut.x + uIn.y * uOut.y + uIn.z * uOut.z));
+          const expectedE = E / (1 + (E / ELECTRON_REST_ENERGY_EV) * (1 - cosTheta));
+          if (Math.abs(outE - expectedE) > 1e-3 * expectedE) {
+            problems.push(`${where}: scattered photon energy ${outE} eV does not match Compton formula (${expectedE.toFixed(1)} eV)`);
+          }
+          const expectedT = E - expectedE;
+          if (Math.abs(T - expectedT) > Math.max(1e-3 * expectedT, 1)) {
+            problems.push(`${where}: recoil electron kinetic energy ${T} eV does not conserve energy (${expectedT.toFixed(1)} eV)`);
+          }
+          const pEl = Math.sqrt(T * T + 2 * T * ELECTRON_REST_ENERGY_EV);
+          const dx = E * uIn.x - (outE * uOut.x + pEl * uEl.x);
+          const dy = E * uIn.y - (outE * uOut.y + pEl * uEl.y);
+          const dz = E * uIn.z - (outE * uOut.z + pEl * uEl.z);
+          if (Math.hypot(dx, dy, dz) > 2e-3 * E) {
+            problems.push(`${where}: scattered photon and recoil electron do not conserve momentum`);
+          }
+          if (e.electron.speed === undefined || Math.abs(e.electron.speed - electronSpeed(T)) > 1e-3 * electronSpeed(T)) {
+            problems.push(`${where}: recoil electron speed ${e.electron.speed} c does not match ${T} eV (${electronSpeed(T).toPrecision(5)} c)`);
+          }
+        }
+        alive.delete(e.photonId!);
+        alive.delete(e.electronId!);
+        if (e.photon.id) alive.set(e.photon.id, { type: 'photon', energy: e.photon.energy, direction: e.photon.direction, moving: true });
+        if (e.electron.id) alive.set(e.electron.id, { type: 'electron', energy: e.electron.energy, direction: e.electron.direction, moving: true });
         break;
       }
     }
   }
   return problems;
+}
+
+function unitVec(v: Vec3): Vec3 {
+  const len = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / len, y: v.y / len, z: v.z / len };
 }
 
 function checkTransition(
@@ -175,13 +244,14 @@ function checkTransition(
   to: OrbitalState,
   photonEnergy: number | undefined,
   kind: 'absorb' | 'emit',
+  effectiveCharge = 1,
 ): string[] {
   const problems: string[] = [];
   if (Math.abs(to.l - from.l) !== 1) problems.push(`${where}: ${fmt(from)} -> ${fmt(to)} breaks the selection rule (l must change by 1)`);
   if (kind === 'absorb' ? to.n <= from.n : to.n >= from.n) {
     problems.push(`${where}: ${kind === 'absorb' ? 'absorption must raise' : 'emission must lower'} n`);
   }
-  const gap = Math.abs(energyLevel(to.n) - energyLevel(from.n));
+  const gap = Math.abs(energyLevel(to.n, effectiveCharge) - energyLevel(from.n, effectiveCharge));
   if (photonEnergy === undefined) {
     problems.push(`${where}: photon has no energy`);
   } else if (Math.abs(photonEnergy - gap) > ABSORPTION_TOLERANCE_EV) {
