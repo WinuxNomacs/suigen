@@ -49,6 +49,8 @@ export class SimulationEngine {
   private motions: Map<string, Motion> = new Map();
   private interactiveIds: Set<string> = new Set();
   private fastForwards: Map<string, TimeCompression> = new Map(); // sandbox particle id -> its fast-forward span
+  private recordedHits: Set<ScenarioEvent> = new Set(); // sandbox absorb/ionize events auto-recorded by nextAbsorption
+  private recordedHitSpans: Map<ScenarioEvent, { id: string; span: TimeCompression }> = new Map();
   private particleManager: ParticleManager;
   private onEvent?: (event: ScenarioEvent, particleIds: string[]) => void;
   private onLoad?: () => void;
@@ -80,6 +82,8 @@ export class SimulationEngine {
     this.extent = extent;
     this.interactiveIds.clear();
     this.fastForwards.clear();
+    this.recordedHits.clear();
+    this.recordedHitSpans.clear();
     this.rebuild();
     this.advanceTo(0);
     this.onLoad?.();
@@ -249,6 +253,7 @@ export class SimulationEngine {
 
   // Record a user placement as a spawn event so it survives seeking.
   addUserParticle(type: ParticleType, position: Vec3, extra?: Partial<ParticleData>): void {
+    this.prunePendingRecordedHits();
     const id = `u${nextUserId++}`;
     this.interactiveIds.add(id);
     const event: ScenarioEvent = {
@@ -287,6 +292,7 @@ export class SimulationEngine {
    * Returns false when it was placed at rest instead: no free proton, or another approach overlaps.
    */
   addUserNeutron(position: Vec3): boolean {
+    this.prunePendingRecordedHits();
     const t = this.state.time;
     const target = this.freeProtons()
       .map(p => ({ p, d: distance(p.position, position) }))
@@ -335,6 +341,7 @@ export class SimulationEngine {
   /** Records a deletion at the current time; rewinding before it brings the particle back. */
   removeUserParticle(id: string): void {
     if (!this.particleManager.getParticle(id)) return;
+    this.prunePendingRecordedHits();
     // Deleting a neutron mid-approach ends its fast-forward there, keeping the same real speed.
     const span = this.fastForwards.get(id);
     const t = this.state.time;
@@ -352,11 +359,31 @@ export class SimulationEngine {
 
   /** Records new positions for static particles at the current time. Moving particles are skipped. */
   moveParticles(moves: Array<{ id: string; position: Vec3 }>): void {
-    for (const { id, position } of moves) {
-      if (this.isMoving(id) || !this.particleManager.getParticle(id)) continue;
+    const valid = moves.filter(({ id }) => !this.isMoving(id) && !!this.particleManager.getParticle(id));
+    if (valid.length === 0) return;
+    this.prunePendingRecordedHits();
+    for (const { id, position } of valid) {
       this.insertEvent({ time: this.state.time, action: 'move', targetId: id, position: { ...position } });
     }
     this.advanceTo(this.state.time);
+  }
+
+  // A sandbox edit invalidates future auto-recorded photon hits so they are recomputed against the
+  // edited scene (or omitted if the target was deleted or moved out of the path).
+  private prunePendingRecordedHits(): void {
+    for (let i = this.events.length - 1; i >= this.nextEventIndex; i--) {
+      const ev = this.events[i];
+      if (!this.recordedHits.has(ev)) continue;
+      this.events.splice(i, 1);
+      this.recordedHits.delete(ev);
+      const linked = this.recordedHitSpans.get(ev);
+      if (linked) {
+        const idx = this.compressions.indexOf(linked.span);
+        if (idx !== -1) this.compressions.splice(idx, 1);
+        if (this.fastForwards.get(linked.id) === linked.span) this.fastForwards.delete(linked.id);
+        this.recordedHitSpans.delete(ev);
+      }
+    }
   }
 
   /** True for particles whose path is fixed by a start point and direction (photons, recoils). */
@@ -383,9 +410,11 @@ export class SimulationEngine {
       const hit = this.nextAbsorption(this.state.time, Math.min(time, nextEventTime));
       if (hit) {
         this.moveTo(hit.time);
-        this.insertEvent(hit.kind === 'absorb'
+        const event: ScenarioEvent = hit.kind === 'absorb'
           ? { time: hit.time, action: 'absorb', photonId: hit.photonId, electronId: hit.electronId, targetOrbital: hit.targetOrbital }
-          : this.ionizeEvent(hit));
+          : this.ionizeEvent(hit);
+        this.recordedHits.add(event);
+        this.insertEvent(event);
         this.processEvent(this.events[this.nextEventIndex++]);
         continue;
       }
@@ -495,18 +524,21 @@ export class SimulationEngine {
     const b = p.x * dir.x + p.y * dir.y + p.z * dir.z;
     const exitS = -b + Math.sqrt(Math.max(0, b * b - (p.x * p.x + p.y * p.y + p.z * p.z - limit * limit)));
     const end = hit.time + exitS / (LIGHT_SPEED_FM_PER_TICK * DEPARTURE_DRAWN_SPEED);
+    let span: TimeCompression | undefined;
     if (exitS > 0 && !this.compressions.some(c => c.start < end && hit.time < c.end)) {
-      const span = { start: hit.time, end, realFs: exitS / (speed * SPEED_OF_LIGHT_FM_PER_FS), label: ELECTRON_DEPARTURE_LABEL };
+      span = { start: hit.time, end, realFs: exitS / (speed * SPEED_OF_LIGHT_FM_PER_FS), label: ELECTRON_DEPARTURE_LABEL };
       this.compressions.push(span);
       this.fastForwards.set(hit.electronId, span);
     }
-    return {
+    const event: ScenarioEvent = {
       time: hit.time,
       action: 'ionize',
       photonId: hit.photonId,
       electronId: hit.electronId,
       particle: { type: 'electron', id: hit.electronId, position: { ...p }, direction: dir, speed, energy: hit.kineticEv },
     };
+    if (span) this.recordedHitSpans.set(event, { id: hit.electronId, span });
+    return event;
   }
 
   // Pending events are all later than the playhead, so the current time slots in next.
@@ -552,14 +584,15 @@ export class SimulationEngine {
       }
       case 'absorb': {
         if (event.photonId && event.electronId && event.targetOrbital) {
-          if (this.particleManager.getParticle(event.photonId)) {
-            this.remove(event.photonId);
-            ids.push(event.photonId);
-          }
-          if (this.particleManager.getParticle(event.electronId)) {
-            this.particleManager.setOrbital(event.electronId, event.targetOrbital, event.time);
-            ids.push(event.electronId);
-          }
+          const photon = this.particleManager.getParticle(event.photonId)?.data;
+          const electron = this.particleManager.getParticle(event.electronId)?.data;
+          if (!photon || photon.type !== 'photon' || !electron?.orbital) break;
+          const reach = orbitalRadius(electron.orbital, electron.effectiveCharge) + 1;
+          if (distance(photon.position, electron.position) > reach) break;
+          this.remove(event.photonId);
+          ids.push(event.photonId);
+          this.particleManager.setOrbital(event.electronId, event.targetOrbital, event.time);
+          ids.push(event.electronId);
         }
         break;
       }
@@ -582,8 +615,12 @@ export class SimulationEngine {
       }
       case 'ionize': {
         const electron = event.electronId ? this.particleManager.getParticle(event.electronId)?.data : undefined;
-        if (!electron || !event.particle) break;
-        if (event.photonId && this.particleManager.getParticle(event.photonId)) {
+        const photon = event.photonId ? this.particleManager.getParticle(event.photonId)?.data : undefined;
+        if (!electron?.orbital || !event.particle) break;
+        if (event.photonId) {
+          if (!photon || photon.type !== 'photon') break;
+          const reach = orbitalRadius(electron.orbital, electron.effectiveCharge) + 1;
+          if (distance(photon.position, electron.position) > reach) break;
           this.remove(event.photonId);
           ids.push(event.photonId);
         }

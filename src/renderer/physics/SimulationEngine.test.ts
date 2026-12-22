@@ -525,4 +525,101 @@ describe('SimulationEngine', () => {
       expect(ids).toContain('u1000');
     });
   });
+
+  describe('rewind and edit before absorption or ionization', () => {
+    it('rewinding before a recorded absorption and deleting the electron lets the photon pass and exports cleanly', () => {
+      const { pm, engine } = setup();
+      engine.loadScenario(hydrogen, []);
+      engine.seek(10);
+      engine.addUserParticle('photon', { x: -600000, y: 0, z: 0 }, { direction: { x: 1, y: 0, z: 0 }, energy: 10.1987 });
+      engine.seek(200);
+      expect(pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+
+      engine.seek(50);
+      engine.removeUserParticle('e');
+      engine.seek(150);
+      expect(pm.getParticle('e')).toBeUndefined();
+      expect(pm.getAllParticles().filter(p => p.type === 'photon')).toHaveLength(1);
+
+      const json = serializeScenario(buildScenario(engine.exportScenarioData(), { name: 'Deleted electron', description: 'Check export' }));
+      expect(parseScenarioText(json)).toMatchObject({ ok: true });
+    });
+
+    it('rewinding before a recorded absorption and moving the atom out of the path lets the photon pass', () => {
+      const { pm, engine } = setup();
+      engine.loadScenario(hydrogen, []);
+      engine.seek(10);
+      engine.addUserParticle('photon', { x: -600000, y: 0, z: 0 }, { direction: { x: 1, y: 0, z: 0 }, energy: 10.1987 });
+      engine.seek(200);
+      expect(pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+
+      engine.seek(50);
+      engine.moveParticles([
+        { id: 's0', position: { x: 0, y: 0, z: 300000 } },
+        { id: 'e', position: { x: 0, y: 0, z: 300000 } },
+      ]);
+      engine.seek(150);
+      expect(pm.getParticle('e')!.data.orbital).toEqual({ n: 1, l: 0, m: 0 });
+      expect(pm.getAllParticles().filter(p => p.type === 'photon')).toHaveLength(1);
+    });
+
+    it('rewinding before a recorded absorption and moving the atom closer absorbs at the new position', () => {
+      const { pm, engine } = setup();
+      engine.loadScenario(hydrogen, []);
+      engine.seek(10);
+      engine.addUserParticle('photon', { x: -600000, y: 0, z: 0 }, { direction: { x: 1, y: 0, z: 0 }, energy: 10.1987 });
+      engine.seek(200);
+      expect(pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+
+      // At t = 50 the photon is at x = -400,000; moving the atom to x = -200,000 puts the 1s cloud edge at -340,761 (hit at t ~ 61.85).
+      engine.seek(50);
+      engine.moveParticles([
+        { id: 's0', position: { x: -200000, y: 0, z: 0 } },
+        { id: 'e', position: { x: -200000, y: 0, z: 0 } },
+      ]);
+      engine.seek(70);
+      expect(pm.getParticle('e')!.data.orbital).toEqual({ n: 2, l: 1, m: 0 });
+      expect(pm.getAllParticles().filter(p => p.type === 'photon')).toHaveLength(0);
+    });
+
+    it('rewinding before a scripted absorption and deleting or moving the atom does not absorb in empty space', () => {
+      const a = setup();
+      const s = loadPreset('photon-absorption')!;
+      a.engine.loadScenario(s.particles, s.events, s.compressions, s.extent);
+      a.engine.seek(50);
+      a.engine.removeUserParticle('e1');
+      a.engine.seek(150);
+      expect(a.pm.getParticle('photon1')).toBeDefined();
+
+      const b = setup();
+      b.engine.loadScenario(s.particles, s.events, s.compressions, s.extent);
+      b.engine.seek(50);
+      b.engine.moveParticles([
+        { id: 's0', position: { x: 0, y: 0, z: 300000 } },
+        { id: 'e1', position: { x: 0, y: 0, z: 300000 } },
+      ]);
+      b.engine.seek(150);
+      expect(b.pm.getParticle('e1')!.data.orbital).toEqual({ n: 1, l: 0, m: 0 });
+      expect(b.pm.getParticle('photon1')).toBeDefined();
+    });
+
+    it('rewinding before a recorded ionization and moving the atom away cancels the ionization and its fast-forward', () => {
+      const { pm, engine } = setup();
+      engine.loadScenario(hydrogen, []);
+      engine.addUserParticle('photon', { x: -400000, y: 0, z: 0 }, { direction: { x: 1, y: 0, z: 0 }, energy: 21.218 });
+      engine.seek(70);
+      expect(pm.getParticle('e')!.data.orbital).toBeUndefined();
+      expect(engine.getRealTime().activeLabel).toBe(ELECTRON_DEPARTURE_LABEL);
+
+      engine.seek(10);
+      engine.moveParticles([
+        { id: 's0', position: { x: 0, y: 0, z: 300000 } },
+        { id: 'e', position: { x: 0, y: 0, z: 300000 } },
+      ]);
+      engine.seek(70);
+      expect(pm.getParticle('e')!.data.orbital).toEqual({ n: 1, l: 0, m: 0 });
+      expect(pm.getAllParticles().filter(p => p.type === 'photon')).toHaveLength(1);
+      expect(engine.getRealTime().approximate).toBe(false);
+    });
+  });
 });

@@ -6,6 +6,7 @@ import { SimulationEngine } from './physics/SimulationEngine';
 import { Toolbar } from './ui/Toolbar';
 import { Timeline } from './ui/Timeline';
 import { InfoPanel } from './ui/InfoPanel';
+import { resolveShortcut } from './ui/shortcuts';
 import { ParticleData, ParticleType, Vec3 } from '../shared/types';
 import { TICKS_PER_REAL_SECOND } from '../shared/constants';
 
@@ -111,14 +112,18 @@ infoPanel.setOnLeaveParticle(() => {
   particleManager.setSelected(null);
 });
 
+let labelsVisible = true;
+
 document.addEventListener('keydown', (e) => {
-  const target = e.target as HTMLElement | null;
-  if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
-  if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+  const action = resolveShortcut(e, selectedId !== null);
+  if (action === 'delete') {
     e.preventDefault();
     deleteSelected();
-  } else if (e.key === 'Escape') {
+  } else if (action === 'clear-selection') {
     clearSelection();
+  } else if (action === 'toggle-labels') {
+    labelsVisible = !labelsVisible;
+    particleManager.setLabelsVisible(labelsVisible);
   }
 });
 
@@ -251,15 +256,6 @@ viewport.addEventListener('click', (event) => {
   }
 });
 
-// Toggle particle labels with L key (the manager keeps the setting for particles added later)
-let labelsVisible = true;
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'l' || e.key === 'L') {
-    labelsVisible = !labelsVisible;
-    particleManager.setLabelsVisible(labelsVisible);
-  }
-});
-
 // Animation loop
 let lastTime = performance.now();
 
@@ -275,7 +271,9 @@ function animate(): void {
   }
 
   // The selection ends when its particle stops existing (rewound before its spawn, absorbed, departed).
-  if (selectedId && !particleManager.getParticle(selectedId)) clearSelection();
+  const selected = selectedId ? particleManager.getParticle(selectedId) : undefined;
+  if (selected) infoPanel.updateParticle(selected.data);
+  else if (selectedId) clearSelection();
 
   particleManager.update(engine.state.time);
   timeline.update();
