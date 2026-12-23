@@ -76,7 +76,7 @@ export class ParticleManager {
         const marker = getMarker(mesh);
         if (marker) marker.visible = false;
         (mesh.material as THREE.Material).visible = false;
-        sp.wavefront = new DipoleWavefront(this.scene, data.wavefront, id, mesh.position);
+        sp.wavefront = new DipoleWavefront(this.scene, data.wavefront, id, mesh.position, data.energy);
       } else {
         sp.trail = new PhotonTrail(this.scene);
       }

@@ -19,7 +19,7 @@ test.describe('Suigen Electron desktop app', () => {
       page.on('pageerror', err => errors.push(err.message));
 
       await page.waitForSelector('#info-panel .scenario-card[data-scenario]');
-      await expect(page.locator('#info-panel .scenario-card[data-scenario]')).toHaveCount(11);
+      await expect(page.locator('#info-panel .scenario-card[data-scenario]')).toHaveCount(12);
 
       // Security check: preload exposes only saveScenario and openScenario, with no Node globals.
       const bridge = await page.evaluate(() => ({

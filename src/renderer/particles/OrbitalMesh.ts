@@ -103,9 +103,9 @@ export function createOrbitalMesh(orbital: OrbitalState, effectiveCharge = 1): T
     scaled[o + 1] = positions[o + 1] * scale;
     scaled[o + 2] = positions[o + 2] * scale;
     const w = intensities[i];
-    // Denser probability regions glow brighter cyan-white; outer tails stay deep royal blue.
-    colors[o] = 0.14 + 0.44 * w;
-    colors[o + 1] = 0.36 + 0.52 * w;
+    // Denser probability regions glow brighter azure-cyan without washing out the central nucleus.
+    colors[o] = 0.11 + 0.34 * w;
+    colors[o + 1] = 0.34 + 0.46 * w;
     colors[o + 2] = 0.86 + 0.14 * w;
   }
 
@@ -115,11 +115,11 @@ export function createOrbitalMesh(orbital: OrbitalState, effectiveCharge = 1): T
   const tex = getPointTexture();
   const pointMat = new THREE.PointsMaterial({
     ...(tex ? { map: tex } : {}),
-    size: outer * 0.058,
+    size: outer * 0.048,
     sizeAttenuation: true,
     vertexColors: true,
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.28,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });

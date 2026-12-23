@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { DipoleWavefront, wavefrontIntensity } from './DipoleWavefront';
+import { DipoleWavefront, wavefrontColorHex, wavefrontIntensity } from './DipoleWavefront';
 
 describe('wavefrontIntensity', () => {
   it('computes sin^2(theta) for dipole-pi (Delta m = 0)', () => {
@@ -70,5 +70,16 @@ describe('DipoleWavefront', () => {
 
     wf.dispose(scene);
     expect(scene.children).not.toContain(wf.group);
+  });
+
+  it('tints visible photons (e.g. 656 nm Balmer-alpha red) by wavelength while keeping UV/gamma gold', () => {
+    const balmerRed = new THREE.Color(wavefrontColorHex(1.88865));
+    expect(balmerRed.r).toBeGreaterThan(0.85);
+    expect(balmerRed.g).toBeLessThan(0.35);
+    expect(balmerRed.b).toBeLessThan(0.35);
+
+    // Non-visible UV (10.2 eV) and gamma (2.22 MeV) stay symbolic photon gold
+    expect(wavefrontColorHex(10.1987)).toBe(0xffdd44);
+    expect(wavefrontColorHex(2_223_250)).toBe(0xffdd44);
   });
 });

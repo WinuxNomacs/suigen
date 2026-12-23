@@ -13,8 +13,16 @@ export interface EnergyDiagramState {
   orbital?: OrbitalState;
   ionized: boolean;
   photonEv?: number;
-  photonKind?: 'absorb' | 'ionize' | 'miss';
+  photonKind?: 'absorb' | 'emit' | 'ionize' | 'miss';
   targetN?: number;
+}
+
+function findDownwardTargetN(n: number, photonEv: number, Z: number): number | undefined {
+  const fromE = energyLevel(n, Z);
+  for (let lower = n - 1; lower >= 1; lower--) {
+    if (Math.abs((fromE - energyLevel(lower, Z)) - photonEv) <= 0.05) return lower;
+  }
+  return undefined;
 }
 
 /** Extracts the active atomic energy-level state from the scene's particles. */
@@ -39,10 +47,17 @@ export function diagramStateFromParticles(
   let photonKind: EnergyDiagramState['photonKind'];
   let targetN: number | undefined;
   if (photonEv !== undefined && bound.orbital) {
-    const tr = findTransition(bound.orbital, photonEv, Z);
-    if (tr) {
+    const up = findTransition(bound.orbital, photonEv, Z);
+    const downN = findDownwardTargetN(bound.orbital.n, photonEv, Z);
+    if (photon?.wavefront && up) {
+      photonKind = 'emit';
+      targetN = up.n;
+    } else if (downN !== undefined) {
+      photonKind = 'emit';
+      targetN = downN;
+    } else if (up) {
       photonKind = 'absorb';
-      targetN = tr.n;
+      targetN = up.n;
     } else if (ionizationKineticEnergy(photonEv, bound.orbital.n, Z) !== null) {
       photonKind = 'ionize';
     } else {
@@ -114,7 +129,7 @@ export class EnergyDiagram {
       x1: '36', y1: String(CONTINUUM_Y), x2: '168', y2: String(CONTINUUM_Y),
       stroke: '#5577aa', 'stroke-width': '1', 'stroke-dasharray': '3 3',
     }));
-    nodes.push(svgEl('text', { x: '40', y: '16', fill: '#7799cc', 'font-size': '8.5' }, 'Continuum (free)'));
+    nodes.push(svgEl('text', { x: '40', y: '16', fill: '#7799cc', 'font-size': '8.5' }, state.ionized ? 'Continuum' : 'Continuum (free)'));
     nodes.push(svgEl('text', { x: '174', y: String(CONTINUUM_Y + 3), fill: '#778', 'font-size': '8.5' }, '0 eV'));
 
     // Bound levels n = 1..4
@@ -142,8 +157,8 @@ export class EnergyDiagram {
 
     // Active electron marker
     if (state.ionized) {
-      nodes.push(svgEl('circle', { cx: '72', cy: '13', r: '4', fill: '#66bbff' }));
-      nodes.push(svgEl('text', { x: '81', y: '16', fill: '#cceeff', 'font-size': '8.5', 'font-weight': '600' }, 'e\u207b freed'));
+      nodes.push(svgEl('circle', { cx: '104', cy: '13', r: '3.8', fill: '#66bbff' }));
+      nodes.push(svgEl('text', { x: '112', y: '16', fill: '#cceeff', 'font-size': '8.5', 'font-weight': '600' }, 'e\u207b freed'));
     } else if (state.orbital && LEVEL_Y[state.orbital.n] !== undefined) {
       const y = LEVEL_Y[state.orbital.n];
       const sub = 'spdf'[state.orbital.l] ?? '?';
@@ -154,35 +169,53 @@ export class EnergyDiagram {
 
       // Photon energy indicator arrow
       if (state.photonEv !== undefined) {
-        let toY: number;
-        let color = '#ffdd44';
-        let dash = '';
-        if (state.photonKind === 'absorb' && state.targetN && LEVEL_Y[state.targetN] !== undefined) {
-          toY = LEVEL_Y[state.targetN];
-        } else if (state.photonKind === 'ionize') {
-          toY = 10;
-          color = '#ff9955';
-        } else {
-          // Non-matching photon: place proportionally between occupied level and continuum.
-          const eStart = energyLevel(state.orbital.n, Z);
-          const frac = Math.max(0.15, Math.min(0.88, state.photonEv / Math.abs(eStart)));
-          toY = y - frac * (y - CONTINUUM_Y);
-          color = '#998855';
-          dash = '2 2';
-        }
         const x = 132;
-        nodes.push(svgEl('line', {
-          x1: String(x), y1: String(y - 2), x2: String(x), y2: String(toY + 4),
-          stroke: color, 'stroke-width': '1.6', ...(dash ? { 'stroke-dasharray': dash } : {}),
-        }));
-        nodes.push(svgEl('polygon', {
-          points: `${x},${toY} ${x - 3.5},${toY + 6} ${x + 3.5},${toY + 6}`,
-          fill: color,
-        }));
-        nodes.push(svgEl('text', {
-          x: String(x - 4), y: String((y + toY) / 2 + 3),
-          fill: color, 'font-size': '8', 'text-anchor': 'end',
-        }, formatEnergy(state.photonEv)));
+        if (state.photonKind === 'emit' && state.targetN && LEVEL_Y[state.targetN] !== undefined) {
+          const highY = LEVEL_Y[Math.max(state.orbital.n, state.targetN)];
+          const lowY = LEVEL_Y[Math.min(state.orbital.n, state.targetN)];
+          const color = state.photonEv >= 1.75 && state.photonEv <= 2.05 ? '#ff5544' : '#ffdd44';
+          nodes.push(svgEl('line', {
+            x1: String(x), y1: String(highY + 2), x2: String(x), y2: String(lowY - 4),
+            stroke: color, 'stroke-width': '1.6',
+          }));
+          nodes.push(svgEl('polygon', {
+            points: `${x},${lowY} ${x - 3.5},${lowY - 6} ${x + 3.5},${lowY - 6}`,
+            fill: color,
+          }));
+          nodes.push(svgEl('text', {
+            x: String(x - 4), y: String((highY + lowY) / 2 + 3),
+            fill: color, 'font-size': '8', 'text-anchor': 'end',
+          }, formatEnergy(state.photonEv)));
+        } else {
+          let toY: number;
+          let color = '#ffdd44';
+          let dash = '';
+          if (state.photonKind === 'absorb' && state.targetN && LEVEL_Y[state.targetN] !== undefined) {
+            toY = LEVEL_Y[state.targetN];
+          } else if (state.photonKind === 'ionize') {
+            toY = 10;
+            color = '#ff9955';
+          } else {
+            // Non-matching photon: place proportionally between occupied level and continuum.
+            const eStart = energyLevel(state.orbital.n, Z);
+            const frac = Math.max(0.15, Math.min(0.88, state.photonEv / Math.abs(eStart)));
+            toY = y - frac * (y - CONTINUUM_Y);
+            color = '#998855';
+            dash = '2 2';
+          }
+          nodes.push(svgEl('line', {
+            x1: String(x), y1: String(y - 2), x2: String(x), y2: String(toY + 4),
+            stroke: color, 'stroke-width': '1.6', ...(dash ? { 'stroke-dasharray': dash } : {}),
+          }));
+          nodes.push(svgEl('polygon', {
+            points: `${x},${toY} ${x - 3.5},${toY + 6} ${x + 3.5},${toY + 6}`,
+            fill: color,
+          }));
+          nodes.push(svgEl('text', {
+            x: String(x - 4), y: String((y + toY) / 2 + 3),
+            fill: color, 'font-size': '8', 'text-anchor': 'end',
+          }, formatEnergy(state.photonEv)));
+        }
       }
     }
 

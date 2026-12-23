@@ -1,7 +1,31 @@
 import * as THREE from 'three';
 import { WavefrontMode } from '../../shared/types';
-import { PARTICLE_COLORS } from '../../shared/constants';
+import { HC_EV_PM, PARTICLE_COLORS } from '../../shared/constants';
 import { drawnWavelength } from './PhotonTrail';
+
+/**
+ * Returns the physical optical spectral color for visible photons (380-750 nm, e.g. crimson red
+ * for 656.3 nm Balmer-alpha at 1.889 eV), or symbolic photon gold for non-visible bands.
+ */
+export function wavefrontColorHex(energyEv?: number): number {
+  if (!energyEv || energyEv <= 0) return PARTICLE_COLORS.photon;
+  const nm = HC_EV_PM / energyEv / 1000;
+  if (nm < 380 || nm > 750) return PARTICLE_COLORS.photon;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (nm < 440) { r = -(nm - 440) / 60; b = 1; }
+  else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+  else if (nm < 510) { g = 1; b = -(nm - 510) / 20; }
+  else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+  else if (nm < 645) { r = 1; g = -(nm - 645) / 65; }
+  else { r = 1; g = 0.22; b = 0.18; }
+  // Slight lift near edges so dark red/violet remains legible on dark space background.
+  const ri = Math.round(Math.min(1, r * 0.92 + 0.08) * 255);
+  const gi = Math.round(Math.min(1, g * 0.92 + 0.04) * 255);
+  const bi = Math.round(Math.min(1, b * 0.92 + 0.06) * 255);
+  return (ri << 16) | (gi << 8) | bi;
+}
 
 const CREST_OPACITIES = [0.24, 0.13, 0.065] as const;
 const RING_BASE_OPACITY = 0.34;
@@ -167,8 +191,9 @@ export class DipoleWavefront {
   private lastMaxRadius = 1;
   private lastEnergyEv?: number;
 
-  constructor(scene: THREE.Scene, mode: WavefrontMode, particleId: string, origin: THREE.Vector3) {
-    const base = new THREE.Color(PARTICLE_COLORS.photon);
+  constructor(scene: THREE.Scene, mode: WavefrontMode, particleId: string, origin: THREE.Vector3, energyEv?: number) {
+    const base = new THREE.Color(wavefrontColorHex(energyEv));
+    this.lastEnergyEv = energyEv;
     this.sphereGeo = buildWeightedSphere(mode, base);
     this.contourGeo = buildContourLines(mode, base);
 
