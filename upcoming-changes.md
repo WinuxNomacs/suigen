@@ -6,7 +6,9 @@ New requests go in `new.md` (untracked) and are turned into phases here. Each ph
 
 **Up next**
 
-- Nothing planned. Phases 1-27 are done.
+- **Phase 28**: Rendering pipeline, Fresnel shaders, E+B volumetric photon waves, and readability (ACES tone mapping, subtle toggleable bloom, label de-overlapping, Unicode math)
+- **Phase 29**: Scale Explorer 3D procedural textures, volumetric DNA/gluon geometry, and water-like fermion field shader
+- **Phase 30**: Full visual audit and polish across all 10 presets and Scale Explorer
 
 **Then**
 
@@ -378,6 +380,30 @@ Let students choose a probe energy from infrared (`0.1 eV`) through visible, UV,
 
 - [x] **27.1 Energy-to-scale resonance model & probe animation**: compute exact probe wavelength `lambda = hc / E` (photons) or de Broglie wavelength (electrons), map energy ranges to resonant interaction physics (molecular vibration, valence excitation/ionization, Compton/inner-shell X-ray, nuclear photoexcitation, deep-inelastic quark scattering), and animate the probe beam + interaction response at the matching band.
 - [x] **27.2 Probe UI & verification**: energy preset + custom energy controls inside Scale Explorer, live wavelength/scale indicator, unit tests, browser verification, Playwright E2E, and `README.md` update.
+
+## Phase 28: Lighting, Fresnel shaders, volumetric waves, and readability
+
+Graphical uplift across core physics visuals and text readability using Three.js's built-in post-processing (`EffectComposer`, `UnrealBloomPass`, `OutputPass`) and custom GLSL shaders (zero new dependencies).
+
+- **Decisions (2026-12-22)**:
+  - Luminous scientific look: ACES Filmic tone mapping, 3-point lighting, subtle thresholded bloom with a top-right `FX` toggle button, Fresnel shaders, and procedural canvas textures.
+  - Execute in order: Phase 28 -> Phase 29 -> Phase 30.
+- [ ] **28.1 Renderer pipeline & `FX` toggle (`SceneManager.ts`, `app.ts`, `styles.css`)**: ACES Filmic tone mapping, 3-point scientific lighting (hemisphere + key + cool rim light), subtle radial depth backdrop, thresholded `UnrealBloomPass` via `EffectComposer`, and a top-right `FX` button to toggle bloom on/off cleanly (persisting in `localStorage` and keeping software-WebGL CI fast).
+- [ ] **28.2 Custom Fresnel GLSL shaders (`DipoleWavefront.ts`, `OrbitalMesh.ts`) & orthogonal E+B `PhotonTrail.ts`**: upgrade `DipoleWavefront` to a Fresnel + angular-intensity (`sin²θ` / `(1+cos²θ)/2` / isotropic) wave shader with flowing phase bands; upgrade `OrbitalMesh`'s 90% picking boundary to a clean grazing-angle Fresnel rim shell; upgrade `PhotonTrail` to volumetric orthogonal E-field (gold) and B-field (soft cyan) wave ribbons showing transverse electromagnetic polarization.
+- [ ] **28.3 Screen-space label de-overlapping & Unicode math polish (`labelLayout.ts`, `SceneManager.ts`, `scaleModel.ts`, `reactionChains.ts`, `energyProbe.ts`)**: add a lightweight post-render 2D label repulsion pass so orbiting labels separate smoothly without overlapping, and polish Scale Explorer labels/equations/badges to clean Unicode math (`10⁻¹⁸ m`, `sin²θ`, `ν̄ₑ`, `→`, `λ`, `ħ`).
+- [ ] **28.4 Tests & browser verification**: unit tests (`labelLayout.test.ts`, updated `DipoleWavefront.test.ts`, `PhotonTrail.test.ts`, `scaleModel.test.ts`, `reactionChains.test.ts`, `energyProbe.test.ts`), `typecheck`, `lint`, `web:build`, Playwright E2E, and live browser visual inspection.
+
+## Phase 29: Scale Explorer 3D textures, volumetric geometry, and water-like fermion field
+
+Replace basic wireframe/line primitives in Scale Explorer with procedural canvas textures, Fresnel materials, volumetric `TubeGeometry` strands, and a shaded water-like wave surface for the interfering fermion spacetime foam.
+
+- [ ] **29.1 Procedural texture library (`src/renderer/scale/proceduralTextures.ts`)**: deterministic canvas-generated textures (dermal holographic hex/grid, phospholipid Voronoi bilayer, nuclear pore envelope, mitochondrial cristae, subtle nucleon bump map) guarded cleanly for headless Node tests.
+- [ ] **29.2 Upgraded 3D scale bands (`ScaleBands.ts`)**: Fresnel holographic jointed hand, lipid-textured cell membrane + nuclear pores + cristae mitochondria, volumetric `TubeGeometry` DNA double-helix with paired nucleotide base cylinders, bump-mapped protons/neutrons, volumetric animated `TubeGeometry` gluon flux tubes between the 3-body orbiting quarks, and a translucent lit water-like shader surface (with overlaid crisp grid lines) for the interfering multi-source fermion field.
+- [ ] **29.3 Tests & browser verification**: unit tests, `typecheck`, `lint`, `web:build`, Playwright E2E, and live browser visual inspection of all 7 upgraded bands.
+
+## Phase 30: Visual audit & polish across all 10 presets and Scale Explorer
+
+- [ ] **30.1 Cross-app visual sweep**: visually inspect all 10 presets + Sandbox + Scale Explorer (`Free Zoom`, `Energy Probe`, `40K Decay`, `UV on Skin`) with bloom on and off, refine bloom thresholds, label contrast/depth cues, and simplification notes (`README.md` + `InfoPanel.ts`), and run full unit + Playwright E2E (web + Electron) checks.
 
 ## Done
 
