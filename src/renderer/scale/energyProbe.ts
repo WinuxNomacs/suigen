@@ -51,12 +51,12 @@ export const PROBE_PRESETS: readonly ProbePreset[] = [
   { id: 'xray', label: '100 keV X-ray', shortDesc: 'Compton / core electrons', particle: 'photon', energyEv: 100_000 },
   { id: 'gamma', label: '15 MeV \u03b3', shortDesc: 'Nuclear giant resonance', particle: 'photon', energyEv: 15_000_000 },
   { id: 'dis', label: '10 GeV e\u207b', shortDesc: 'Deep-inelastic quarks', particle: 'electron', energyEv: 10_000_000_000 },
-  { id: 'tev', label: '1.24 TeV e\u207b', shortDesc: '10^-18 m fermion probe', particle: 'electron', energyEv: 1.24e12 },
+  { id: 'tev', label: '1.24 TeV e\u207b', shortDesc: '10\u207b\u00b9\u2078 m fermion probe', particle: 'electron', energyEv: 1.24e12 },
 ];
 
 export const PROBE_SIMPLIFICATIONS: readonly string[] = [
   'Real probe beams interact probabilistically (via cross-sections and mean free paths); here the probe smoothly glides through mismatched outer scales and displays the dominant resonant interaction at the matching scale.',
-  'Wavelengths are computed from exact CODATA 2022 constants: lambda = hc / E for photons and the relativistic de Broglie wavelength lambda = hc / sqrt(T^2 + 2 T m_e c^2) for electrons.',
+  'Wavelengths are computed from exact CODATA 2022 constants: \u03bb = hc / E for photons and the relativistic de Broglie wavelength \u03bb = hc / \u221a(T\u00b2 + 2 T m\u2091c\u00b2) for electrons.',
   'High-energy GeV and TeV probes create real particle showers (hadrons/jets) in detectors; the 3D view illustrates the underlying primary scattering event.',
 ];
 
@@ -131,7 +131,7 @@ function classifyRegime(energyEv: number, particle: ProbeParticle, wavelengthM: 
         regimeId: 'tev-fermion',
         regimeName: 'TeV Electroweak / Collider',
         targetBandId: 'fermion',
-        interactionTitle: 'Point-like fermion resolution (< 10^-18 m)',
+        interactionTitle: 'Point-like fermion resolution (< 10\u207b\u00b9\u2078 m)',
         explanation: 'At hundreds of GeV to TeV, the electron\'s de Broglie wavelength shrinks to ~1 attometer - resolving below quark confinement and testing whether fundamental fermions have any internal size at all.',
         beamColor: 0x66ffcc,
         accentColor: 0x88eeff,
@@ -165,7 +165,7 @@ function classifyRegime(energyEv: number, particle: ProbeParticle, wavelengthM: 
         regimeName: 'Electron Microscopy / Atomic Diffraction',
         targetBandId: 'atom',
         interactionTitle: 'Atomic-scale electron scattering',
-        explanation: 'Because an electron has mass (511 keV/c^2), even a modest kinetic energy produces a picometer-scale de Broglie wavelength - roughly 100x shorter than a photon of the same energy, enabling atomic-resolution electron microscopy.',
+        explanation: 'Because an electron has mass (511 keV/c\u00b2), even a modest kinetic energy produces a picometer-scale de Broglie wavelength - roughly 100\u00d7 shorter than a photon of the same energy, enabling atomic-resolution electron microscopy.',
         beamColor: 0x55ccff,
         accentColor: 0x88bbff,
       };
@@ -253,7 +253,7 @@ function classifyRegime(energyEv: number, particle: ProbeParticle, wavelengthM: 
     regimeName: 'TeV Electroweak Collider Scale',
     targetBandId: 'fermion',
     interactionTitle: 'Sub-attometer electroweak / fermion probe',
-    explanation: 'At >= 200 GeV (and TeV collider scales), the probe wavelength shrinks toward 10^-18 m, probing point-like Standard Model fermions directly and exceeding the 80.4 GeV W-boson mass threshold.',
+    explanation: 'At \u2265 200 GeV (and TeV collider scales), the probe wavelength shrinks toward 10\u207b\u00b9\u2078 m, probing point-like Standard Model fermions directly and exceeding the 80.4 GeV W-boson mass threshold.',
     beamColor: 0x66ffcc,
     accentColor: 0x88eeff,
   };

@@ -54,4 +54,26 @@ describe('energy-level diagram state', () => {
       effectiveCharge: 1,
     });
   });
+
+  it('marks spontaneous wavefront emission and stimulated downward resonance as emit transitions', () => {
+    const emitted = [
+      p({ id: 'p0', type: 'proton' }),
+      p({ id: 'e1', type: 'electron', orbital: { n: 2, l: 1, m: 0 } }),
+      p({ id: 'g1', type: 'photon', energy: 1.88865, wavefront: 'dipole-pi' }),
+    ];
+    expect(diagramStateFromParticles(emitted)).toMatchObject({
+      photonKind: 'emit',
+      targetN: 3,
+    });
+
+    const stimulated = [
+      p({ id: 'p0', type: 'proton' }),
+      p({ id: 'e1', type: 'electron', orbital: { n: 2, l: 1, m: 0 } }),
+      p({ id: 'g1', type: 'photon', energy: 10.1987 }),
+    ];
+    expect(diagramStateFromParticles(stimulated)).toMatchObject({
+      photonKind: 'emit',
+      targetN: 1,
+    });
+  });
 });

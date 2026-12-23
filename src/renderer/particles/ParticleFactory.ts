@@ -11,10 +11,10 @@ import {
 // Marker size as a fraction of the viewport height. With sizeAttenuation off, a sprite of scale s
 // covers s / (2 tan(fov/2)) of the viewport height; at the 60 deg fov that is about 0.87 s.
 const MARKER_SCALE: Record<ParticleType, number> = {
-  proton: 0.016,
-  neutron: 0.016,
-  electron: 0.012,
-  photon: 0.012,
+  proton: 0.021,
+  neutron: 0.021,
+  electron: 0.013,
+  photon: 0.013,
 };
 
 let markerTexture: THREE.Texture | undefined;
@@ -69,7 +69,9 @@ export function createParticleMesh(type: ParticleType, id: string): THREE.Mesh {
     sizeAttenuation: false,
     transparent: true,
     depthWrite: false,
+    depthTest: false,
   }));
+  marker.renderOrder = 5;
   marker.scale.setScalar(MARKER_SCALE[type]);
   marker.userData.particleId = id;
   marker.name = 'marker';
