@@ -3,8 +3,8 @@ import { WavefrontMode } from '../../shared/types';
 import { PARTICLE_COLORS } from '../../shared/constants';
 import { drawnWavelength } from './PhotonTrail';
 
-const CREST_OPACITIES = [0.16, 0.09, 0.045] as const;
-const RING_BASE_OPACITY = 0.42;
+const CREST_OPACITIES = [0.24, 0.13, 0.065] as const;
+const RING_BASE_OPACITY = 0.34;
 const RING_SEGMENTS = 72;
 const LATITUDE_ANGLES = [Math.PI / 6, Math.PI / 3, Math.PI / 2, (2 * Math.PI) / 3, (5 * Math.PI) / 6];
 
@@ -24,22 +24,81 @@ export function wavefrontIntensity(mode: WavefrontMode, cosTheta: number): numbe
   }
 }
 
+const WAVEFRONT_VERT = /* glsl */ `
+  attribute float aWeight;
+  varying float vWeight;
+  varying float vCosTheta;
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    vWeight = aWeight;
+    vCosTheta = position.y;
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewNormal = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPos.xyz);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const WAVEFRONT_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  uniform float uPhase;
+  uniform float uRimPower;
+  varying float vWeight;
+  varying float vCosTheta;
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    float ndotv = abs(dot(normalize(vViewNormal), normalize(vViewDir)));
+    float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), uRimPower);
+    float band = 0.88 + 0.12 * sin(vCosTheta * 12.0 - uPhase);
+    float intensity = vWeight * (0.24 + 1.05 * fresnel) * band;
+    float alpha = uOpacity * intensity;
+    if (alpha < 0.002) discard;
+    gl_FragColor = vec4(uColor * (0.95 + 0.45 * fresnel), alpha);
+  }
+`;
+
 function buildWeightedSphere(mode: WavefrontMode, base: THREE.Color): THREE.SphereGeometry {
-  const geo = new THREE.SphereGeometry(1, 48, 32);
+  const geo = new THREE.SphereGeometry(1, 56, 36);
   const pos = geo.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
+  const weights = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     const w = wavefrontIntensity(mode, pos.getY(i));
+    weights[i] = w;
     colors[i * 3] = base.r * w;
     colors[i * 3 + 1] = base.g * w;
     colors[i * 3 + 2] = base.b * w;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('aWeight', new THREE.BufferAttribute(weights, 1));
   return geo;
 }
 
+function makeWavefrontMaterial(base: THREE.Color, opacity: number, rimPower: number): THREE.ShaderMaterial {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: base.clone() },
+      uOpacity: { value: opacity },
+      uPhase: { value: 0 },
+      uRimPower: { value: rimPower },
+    },
+    vertexShader: WAVEFRONT_VERT,
+    fragmentShader: WAVEFRONT_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  mat.opacity = opacity;
+  return mat;
+}
+
 function buildContourLines(mode: WavefrontMode, base: THREE.Color): THREE.BufferGeometry {
-  // 5 latitude circles + 2 orthogonal meridian circles (xy and yz) as line segments on the unit sphere.
   const totalSegments = (LATITUDE_ANGLES.length + 2) * RING_SEGMENTS;
   const positions = new Float32Array(totalSegments * 2 * 3);
   const colors = new Float32Array(totalSegments * 2 * 3);
@@ -92,9 +151,9 @@ function buildContourLines(mode: WavefrontMode, base: THREE.Color): THREE.Buffer
 }
 
 /**
- * Renders an expanding single-photon wavepacket as concentric spherical phase fronts whose brightness
- * is weighted by the real angular emission probability (dipole sin^2(theta), (1+cos^2(theta))/2, or
- * isotropic). The leading shell is raycastable for particle inspection.
+ * Renders an expanding single-photon wavepacket as Fresnel-lit concentric spherical phase fronts
+ * whose brightness is weighted by the real angular emission probability (dipole sin^2(theta),
+ * (1+cos^2(theta))/2, or isotropic). The leading shell is raycastable for particle inspection.
  */
 export class DipoleWavefront {
   readonly group: THREE.Group;
@@ -119,14 +178,7 @@ export class DipoleWavefront {
     this.group.visible = false;
 
     this.crests = CREST_OPACITIES.map((opacity, idx) => {
-      const mat = new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      });
+      const mat = makeWavefrontMaterial(base, opacity, idx === 0 ? 1.55 : 1.9);
       const mesh = new THREE.Mesh(this.sphereGeo, mat);
       mesh.userData.particleId = particleId;
       if (idx > 0) mesh.raycast = () => {};
@@ -167,12 +219,14 @@ export class DipoleWavefront {
 
     this.group.visible = true;
     const spacing = Math.min(drawnWavelength(energyEv), this.lastMaxRadius * 0.12);
+    const phase = (radius / Math.max(1, spacing)) * Math.PI * 2;
     for (let i = 0; i < this.crests.length; i++) {
       const r = radius - i * spacing;
       const mesh = this.crests[i];
       if (r > 0) {
         mesh.visible = true;
         mesh.scale.setScalar(r);
+        (mesh.material as THREE.ShaderMaterial).uniforms.uPhase.value = phase - i * 1.1;
       } else {
         mesh.visible = false;
       }
@@ -186,9 +240,12 @@ export class DipoleWavefront {
     const fade = Math.max(0, 1 - Math.pow(frac, 1.5));
     const boost = this.selected ? 1.4 : 1;
     for (let i = 0; i < this.crests.length; i++) {
-      (this.crests[i].material as THREE.MeshBasicMaterial).opacity = Math.min(0.65, CREST_OPACITIES[i] * fade * boost);
+      const mat = this.crests[i].material as THREE.ShaderMaterial;
+      const next = Math.min(0.75, CREST_OPACITIES[i] * fade * boost);
+      mat.opacity = next;
+      mat.uniforms.uOpacity.value = next;
     }
-    (this.contour.material as THREE.LineBasicMaterial).opacity = Math.min(0.9, RING_BASE_OPACITY * fade * boost);
+    (this.contour.material as THREE.LineBasicMaterial).opacity = Math.min(0.85, RING_BASE_OPACITY * fade * boost);
   }
 
   getEnergy(): number | undefined {

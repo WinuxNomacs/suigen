@@ -274,8 +274,8 @@ export function evaluateProbe(energyEv: number, particle: ProbeParticle): ProbeR
 
   const scaleInfo = formatLengthScale(targetBand.centerLogM);
   const equation = particle === 'photon'
-    ? { label: 'Photon wavelength', tex: `lambda = hc / E = ${wavelengthText}  (E = ${energyText})` }
-    : { label: 'Relativistic de Broglie wavelength', tex: `lambda = hc / sqrt(T^2 + 2 T m_e c^2) = ${wavelengthText}` };
+    ? { label: 'Photon wavelength', tex: `\u03bb = hc / E = ${wavelengthText}  (E = ${energyText})` }
+    : { label: 'Relativistic de Broglie wavelength', tex: `\u03bb = hc / \u221a(T\u00b2 + 2 T m\u2091c\u00b2) = ${wavelengthText}` };
 
   return {
     particle,

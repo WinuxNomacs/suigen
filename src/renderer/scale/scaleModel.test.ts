@@ -63,10 +63,10 @@ describe('scaleModel', () => {
   });
 
   it('formats length, time, and round-trips slider coordinates cleanly', () => {
-    expect(formatLengthScale(-1)).toEqual({ human: '10.0 cm', power: '10^-1 m' });
-    expect(formatLengthScale(-10)).toEqual({ human: '100 pm', power: '10^-10 m' });
-    expect(formatLengthScale(-18)).toEqual({ human: '1.00 am', power: '10^-18 m' });
-    expect(formatTimeScale(-10)).toEqual({ human: '100 as', power: '10^-16 s' });
+    expect(formatLengthScale(-1)).toEqual({ human: '10.0 cm', power: '10\u207b\u00b9 m' });
+    expect(formatLengthScale(-10)).toEqual({ human: '100 pm', power: '10\u207b\u00b9\u2070 m' });
+    expect(formatLengthScale(-18)).toEqual({ human: '1.00 am', power: '10\u207b\u00b9\u2078 m' });
+    expect(formatTimeScale(-10)).toEqual({ human: '100 as', power: '10\u207b\u00b9\u2076 s' });
 
     for (const t of [0, 0.25, 0.5, 0.75, 1]) {
       expect(logMetersToSlider(sliderToLogMeters(t))).toBeCloseTo(t, 8);

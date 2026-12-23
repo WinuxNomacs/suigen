@@ -353,13 +353,34 @@ const ENERGY_UNITS: ReadonlyArray<[number, string]> = [
   [1e-6, '\u00b5eV'],
 ];
 
-/** Formats a length from log10(meters) as both a human SI unit and scientific power, e.g. "100 pm (10^-10.0 m)". */
+const SUPERSCRIPTS: Record<string, string> = {
+  '-': '\u207b',
+  '0': '\u2070',
+  '1': '\u00b9',
+  '2': '\u00b2',
+  '3': '\u00b3',
+  '4': '\u2074',
+  '5': '\u2075',
+  '6': '\u2076',
+  '7': '\u2077',
+  '8': '\u2078',
+  '9': '\u2079',
+  '.': '\u00b7',
+};
+
+/** Converts an exponent string like "-14.5" to Unicode superscript "⁻¹⁴·⁵". */
+export function formatPowerOfTen(exp: number): string {
+  const raw = Math.abs(exp - Math.round(exp)) < 0.05 ? String(Math.round(exp)) : exp.toFixed(1);
+  const sup = [...raw].map(ch => SUPERSCRIPTS[ch] ?? ch).join('');
+  return `10${sup}`;
+}
+
+/** Formats a length from log10(meters) as both a human SI unit and scientific power, e.g. "100 pm (10⁻¹⁰ m)". */
 export function formatLengthScale(logMeters: number): { human: string; power: string } {
   const s = clampLogMeters(logMeters);
   const meters = Math.pow(10, s);
   const human = formatScaledUnit(meters, LENGTH_UNITS);
-  const exp = Math.abs(s - Math.round(s)) < 0.05 ? String(Math.round(s)) : s.toFixed(1);
-  return { human, power: `10^${exp} m` };
+  return { human, power: `${formatPowerOfTen(s)} m` };
 }
 
 /** Formats the characteristic dynamical time scale at `logMeters`. */
@@ -367,8 +388,7 @@ export function formatTimeScale(logMeters: number): { human: string; power: stri
   const tExp = characteristicTimeLogS(logMeters);
   const sec = Math.pow(10, tExp);
   const human = formatScaledUnit(sec, TIME_UNITS);
-  const exp = Math.abs(tExp - Math.round(tExp)) < 0.05 ? String(Math.round(tExp)) : tExp.toFixed(1);
-  return { human, power: `10^${exp} s` };
+  return { human, power: `${formatPowerOfTen(tExp)} s` };
 }
 
 /** Formats the probe photon energy E = hc / lambda at `logMeters`. */

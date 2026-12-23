@@ -19,25 +19,94 @@ const TRAIL_SEGMENTS = 200;
 const TRAIL_AMPLITUDE = 25000;
 const TRAIL_MAX_LENGTH = 400000;
 
+/**
+ * Renders a directional photon's transverse electromagnetic wave:
+ * - Primary gold electric-field (E) wave line + translucent glowing field ribbon (pre-allocated)
+ * - Orthogonal soft-cyan magnetic-field (B = k x E) wave line 90 deg perpendicular to E
+ * All buffers are pre-allocated once for zero per-frame garbage collection.
+ */
 export class PhotonTrail {
-  private line: THREE.Line;
-  private geometry: THREE.BufferGeometry;
-  private positions: Float32Array;
-  private positionAttr: THREE.BufferAttribute;
+  private eLine: THREE.Line;
+  private eGeometry: THREE.BufferGeometry;
+  private ePositions: Float32Array;
+  private ePosAttr: THREE.BufferAttribute;
+
+  private bLine: THREE.Line;
+  private bGeometry: THREE.BufferGeometry;
+  private bPositions: Float32Array;
+  private bPosAttr: THREE.BufferAttribute;
+
+  private ribbon: THREE.Mesh;
+  private ribbonGeometry: THREE.BufferGeometry;
+  private ribbonPositions: Float32Array;
+  private ribbonPosAttr: THREE.BufferAttribute;
 
   constructor(scene: THREE.Scene) {
-    const material = new THREE.LineBasicMaterial({
+    // 1. Electric-field wave line (kept as scene's first added object for deterministic tests).
+    this.ePositions = new Float32Array((TRAIL_SEGMENTS + 1) * 3);
+    this.ePosAttr = new THREE.BufferAttribute(this.ePositions, 3);
+    this.eGeometry = new THREE.BufferGeometry();
+    this.eGeometry.setAttribute('position', this.ePosAttr);
+    this.eLine = new THREE.Line(this.eGeometry, new THREE.LineBasicMaterial({
       color: 0xffdd44,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.9,
       blending: THREE.AdditiveBlending,
-    });
-    this.positions = new Float32Array((TRAIL_SEGMENTS + 1) * 3);
-    this.positionAttr = new THREE.BufferAttribute(this.positions, 3);
-    this.geometry = new THREE.BufferGeometry();
-    this.geometry.setAttribute('position', this.positionAttr);
-    this.line = new THREE.Line(this.geometry, material);
-    scene.add(this.line);
+    }));
+    scene.add(this.eLine);
+
+    // 2. Orthogonal magnetic-field wave line (90 deg perpendicular to E, in phase with E).
+    this.bPositions = new Float32Array((TRAIL_SEGMENTS + 1) * 3);
+    this.bPosAttr = new THREE.BufferAttribute(this.bPositions, 3);
+    this.bGeometry = new THREE.BufferGeometry();
+    this.bGeometry.setAttribute('position', this.bPosAttr);
+    this.bLine = new THREE.Line(this.bGeometry, new THREE.LineBasicMaterial({
+      color: 0x66ddff,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+    }));
+    scene.add(this.bLine);
+
+    // 3. Translucent E-field envelope ribbon between the propagation axis and the E crest.
+    const vertCount = (TRAIL_SEGMENTS + 1) * 2;
+    this.ribbonPositions = new Float32Array(vertCount * 3);
+    this.ribbonPosAttr = new THREE.BufferAttribute(this.ribbonPositions, 3);
+    const colors = new Float32Array(vertCount * 3);
+    const indices: number[] = [];
+    for (let i = 0; i <= TRAIL_SEGMENTS; i++) {
+      const fade = 1 - i / TRAIL_SEGMENTS;
+      const cOff = i * 6;
+      // Axis vertex (softer)
+      colors[cOff] = 1.0 * fade * 0.25;
+      colors[cOff + 1] = 0.85 * fade * 0.25;
+      colors[cOff + 2] = 0.25 * fade * 0.25;
+      // Crest vertex (brighter)
+      colors[cOff + 3] = 1.0 * fade;
+      colors[cOff + 4] = 0.86 * fade;
+      colors[cOff + 5] = 0.3 * fade;
+      if (i < TRAIL_SEGMENTS) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    this.ribbonGeometry = new THREE.BufferGeometry();
+    this.ribbonGeometry.setAttribute('position', this.ribbonPosAttr);
+    this.ribbonGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    this.ribbonGeometry.setIndex(indices);
+    this.ribbon = new THREE.Mesh(this.ribbonGeometry, new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    this.ribbon.raycast = () => {};
+    scene.add(this.ribbon);
   }
 
   // `traveled` caps the trail so it never extends behind the point where the photon was created.
@@ -45,41 +114,80 @@ export class PhotonTrail {
     const wavelength = drawnWavelength(energyEv);
     const trailLength = Math.min(TRAIL_MAX_LENGTH, traveled);
 
-    // Perpendicular unit vector: direction x (0, 1, 0), falling back to direction x (1, 0, 0).
-    let px = -direction.z;
-    let py = 0;
-    let pz = direction.x;
-    let plen = Math.hypot(px, py, pz);
-    if (plen < 0.1) {
-      px = 0;
-      py = direction.z;
-      pz = -direction.y;
-      plen = Math.hypot(px, py, pz) || 1;
+    // E-field perpendicular unit vector: direction x (0, 1, 0), falling back to direction x (1, 0, 0).
+    let ex = -direction.z;
+    let ey = 0;
+    let ez = direction.x;
+    let elen = Math.hypot(ex, ey, ez);
+    if (elen < 0.1) {
+      ex = 0;
+      ey = direction.z;
+      ez = -direction.y;
+      elen = Math.hypot(ex, ey, ez) || 1;
     }
-    px /= plen;
-    py /= plen;
-    pz /= plen;
+    ex /= elen;
+    ey /= elen;
+    ez /= elen;
+
+    // B-field perpendicular unit vector: direction x E (mutually orthogonal to direction and E).
+    let bx = direction.y * ez - direction.z * ey;
+    let by = direction.z * ex - direction.x * ez;
+    let bz = direction.x * ey - direction.y * ex;
+    const blen = Math.hypot(bx, by, bz) || 1;
+    bx /= blen;
+    by /= blen;
+    bz /= blen;
 
     const k = (Math.PI * 2) / wavelength;
     const phase = time * 0.01;
-    const arr = this.positions;
+    const eArr = this.ePositions;
+    const bArr = this.bPositions;
+    const rArr = this.ribbonPositions;
+
     for (let i = 0; i <= TRAIL_SEGMENTS; i++) {
       const t = i / TRAIL_SEGMENTS;
       const dist = t * trailLength;
       const wave = Math.sin(dist * k + phase) * TRAIL_AMPLITUDE * (1 - t);
-      const offset = i * 3;
-      arr[offset] = position.x - direction.x * dist + px * wave;
-      arr[offset + 1] = position.y - direction.y * dist + py * wave;
-      arr[offset + 2] = position.z - direction.z * dist + pz * wave;
+      const ax = position.x - direction.x * dist;
+      const ay = position.y - direction.y * dist;
+      const az = position.z - direction.z * dist;
+      const off = i * 3;
+      const ewx = ax + ex * wave;
+      const ewy = ay + ey * wave;
+      const ewz = az + ez * wave;
+
+      eArr[off] = ewx;
+      eArr[off + 1] = ewy;
+      eArr[off + 2] = ewz;
+
+      bArr[off] = ax + bx * wave * 0.82;
+      bArr[off + 1] = ay + by * wave * 0.82;
+      bArr[off + 2] = az + bz * wave * 0.82;
+
+      const rOff = i * 6;
+      rArr[rOff] = ax;
+      rArr[rOff + 1] = ay;
+      rArr[rOff + 2] = az;
+      rArr[rOff + 3] = ewx;
+      rArr[rOff + 4] = ewy;
+      rArr[rOff + 5] = ewz;
     }
 
-    this.positionAttr.needsUpdate = true;
-    this.geometry.computeBoundingSphere();
+    this.ePosAttr.needsUpdate = true;
+    this.eGeometry.computeBoundingSphere();
+    this.bPosAttr.needsUpdate = true;
+    this.bGeometry.computeBoundingSphere();
+    this.ribbonPosAttr.needsUpdate = true;
+    this.ribbonGeometry.computeBoundingSphere();
   }
 
   dispose(scene: THREE.Scene): void {
-    scene.remove(this.line);
-    this.geometry.dispose();
-    (this.line.material as THREE.Material).dispose();
+    scene.remove(this.eLine, this.bLine, this.ribbon);
+    this.eGeometry.dispose();
+    (this.eLine.material as THREE.Material).dispose();
+    this.bGeometry.dispose();
+    (this.bLine.material as THREE.Material).dispose();
+    this.ribbonGeometry.dispose();
+    (this.ribbon.material as THREE.Material).dispose();
   }
 }

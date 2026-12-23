@@ -59,8 +59,14 @@ for (const [type, color] of [['proton', '#ff4444'], ['electron', '#4488ff'], ['n
 }
 viewport.appendChild(legend);
 
-// Viewport controls overlay (top-right): labels toggle, reset camera, shortcuts help.
+// Viewport controls overlay (top-right): labels toggle, bloom FX toggle, reset camera, shortcuts help.
 let labelsVisible = true;
+const FX_STORAGE_KEY = 'suigen.fx';
+let fxEnabled = (() => {
+  try { return window.localStorage?.getItem(FX_STORAGE_KEY) !== 'off'; } catch { return true; }
+})();
+sceneManager.setBloomEnabled(fxEnabled);
+
 const btnLabels = h('button', {
   id: 'btn-labels',
   class: 'viewport-btn on',
@@ -68,6 +74,13 @@ const btnLabels = h('button', {
   title: 'Toggle particle labels (L)',
   'aria-pressed': 'true',
 }, 'Labels') as HTMLButtonElement;
+const btnFx = h('button', {
+  id: 'btn-fx',
+  class: `viewport-btn${fxEnabled ? ' on' : ''}`,
+  type: 'button',
+  title: 'Toggle glow / bloom effects',
+  'aria-pressed': String(fxEnabled),
+}, 'FX') as HTMLButtonElement;
 const btnResetView = h('button', {
   id: 'btn-reset-view',
   class: 'viewport-btn',
@@ -103,6 +116,13 @@ function toggleLabels(): void {
 }
 
 btnLabels.addEventListener('click', toggleLabels);
+btnFx.addEventListener('click', () => {
+  fxEnabled = !fxEnabled;
+  sceneManager.setBloomEnabled(fxEnabled);
+  btnFx.classList.toggle('on', fxEnabled);
+  btnFx.setAttribute('aria-pressed', String(fxEnabled));
+  try { window.localStorage?.setItem(FX_STORAGE_KEY, fxEnabled ? 'on' : 'off'); } catch { /* ignore */ }
+});
 btnResetView.addEventListener('click', () => sceneManager.resetCamera());
 btnShortcuts.addEventListener('click', () => {
   shortcutsPopover.hidden = !shortcutsPopover.hidden;
@@ -110,7 +130,7 @@ btnShortcuts.addEventListener('click', () => {
   btnShortcuts.setAttribute('aria-expanded', String(!shortcutsPopover.hidden));
 });
 
-const viewportControls = h('div', { id: 'viewport-controls' }, btnLabels, btnResetView, btnShortcuts, shortcutsPopover);
+const viewportControls = h('div', { id: 'viewport-controls' }, btnLabels, btnFx, btnResetView, btnShortcuts, shortcutsPopover);
 viewport.appendChild(viewportControls);
 
 // Dynamic scale bar (bottom-right of viewport)

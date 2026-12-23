@@ -73,6 +73,13 @@ test.describe('Suigen web UI', () => {
     await expect(page.locator('#btn-labels')).toHaveAttribute('aria-pressed', 'true');
     await expect(firstLabel).toBeVisible();
 
+    // Bloom FX toggle button works cleanly
+    await expect(page.locator('#btn-fx')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#btn-fx').click();
+    await expect(page.locator('#btn-fx')).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('#btn-fx').click();
+    await expect(page.locator('#btn-fx')).toHaveAttribute('aria-pressed', 'true');
+
     // ArrowRight steps by 10 ticks; Space toggles playback; speed readout resets to 0.25x
     await page.locator('#info-panel h3, #info-panel .desc-title').first().click();
     await page.keyboard.press('ArrowRight');
@@ -219,7 +226,7 @@ test.describe('Suigen web UI', () => {
     await expect(page.locator('#toolbar')).toBeHidden();
     await expect(page.locator('#timeline')).toBeHidden();
     await expect(page.locator('#scale-band-title')).toHaveText('Human Hand');
-    await expect(page.locator('#scale-hud-length')).toContainText('10^-1 m');
+    await expect(page.locator('#scale-hud-length')).toContainText('10\u207b\u00b9 m');
     await expect(page.locator('#viewport')).toContainText('human hand (~10 cm)');
 
     // Labels toggle button works inside Scale Explorer too
@@ -258,7 +265,7 @@ test.describe('Suigen web UI', () => {
     await page.locator('#scale-chain-tabs button[data-chain="uv-skin-dna"]').click();
     await expect(page.locator('#chain-counter')).toHaveText('Step 1 of 4');
     await page.locator('#chain-dots button[data-step="3"]').click();
-    await expect(page.locator('#chain-stepper')).toContainText('sin^2(theta)');
+    await expect(page.locator('#chain-stepper')).toContainText('sin\u00b2\u03b8');
     await expect(page.locator('#scale-band-title')).toHaveText('Single Atom', { timeout: 5_000 });
 
     // Interactive energy-probe sandbox: fire preset & custom probe energies
