@@ -118,7 +118,7 @@ const GENERAL_SIMPLIFICATIONS = [
   'Only s, p and d clouds up to n = 4 are drawn (4f is omitted). Points are sampled from the exact hydrogen probability density |\u03c8\u2099\u2097\u2098|\u00b2 (showing radial nodes and m = \u00b11 rings), inside a faint 90% boundary sphere.',
   'An electron absorbs a photon within \u00b10.05 eV of a transition energy. Real absorption is about 100,000 times more selective: the 2p level\u2019s natural width is about 0.4 \u00b5eV.',
   'The change between clouds is drawn as a short crossfade; how long a transition really takes is not modeled.',
-  'Photon wave trails and wavefront crest spacings are drawn in proportion to the real wavelength only between about 4 pm and 31 pm (X-rays). Ultraviolet and visible light have wavelengths hundreds to thousands of times larger than the atom and are drawn shorter; gamma rays are drawn longer.',
+  'Directional photon trails show orthogonal electric (gold) and magnetic (cyan) field oscillations; wave trails and wavefront crest spacings are drawn in proportion to the real wavelength only between about 4 pm and 31 pm (X-rays). Ultraviolet and visible light have wavelengths hundreds to thousands of times larger than the atom and are drawn shorter; gamma rays are drawn longer.',
   'Particle balls are markers, not sizes: electrons have no known size, and a proton\u2019s radius is about 0.84 fm.',
   'Times are real elapsed time. \u201c\u2248\u201d means the time includes a fast-forwarded span, labeled \u201cfast-forward\u201d while it plays.',
 ];

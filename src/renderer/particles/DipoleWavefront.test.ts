@@ -61,9 +61,9 @@ describe('DipoleWavefront', () => {
     expect(meshes[2].visible).toBe(true);
 
     // Selection boosts opacity; exceeding maxRadius hides the wavefront.
-    const baseOpacity = (wf.pickMesh.material as THREE.MeshBasicMaterial).opacity;
+    const baseOpacity = (wf.pickMesh.material as THREE.ShaderMaterial).opacity;
     wf.setSelected(true);
-    expect((wf.pickMesh.material as THREE.MeshBasicMaterial).opacity).toBeGreaterThan(baseOpacity);
+    expect((wf.pickMesh.material as THREE.ShaderMaterial).opacity).toBeGreaterThan(baseOpacity);
 
     wf.update(900001, 900000, 10.1987);
     expect(wf.group.visible).toBe(false);

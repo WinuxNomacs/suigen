@@ -16,7 +16,7 @@ function getPointTexture(): THREE.Texture | undefined {
   if (!ctx) return undefined;
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.35, 'rgba(255,255,255,0.65)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.68)');
   g.addColorStop(0.7, 'rgba(255,255,255,0.18)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
@@ -40,21 +40,54 @@ export function orbitalRadius(orbital: OrbitalState, effectiveCharge = 1): numbe
   return orbitalRadii(orbital, effectiveCharge).outer;
 }
 
-function shellMaterial(opacity: number): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
-    color: 0x4488ff,
+const FRESNEL_SHELL_VERT = /* glsl */ `
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewNormal = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPos.xyz);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const FRESNEL_SHELL_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    float ndotv = abs(dot(normalize(vViewNormal), normalize(vViewDir)));
+    float rim = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.3);
+    float alpha = uOpacity * (0.06 + 0.94 * rim);
+    gl_FragColor = vec4(uColor, alpha);
+  }
+`;
+
+/** Grazing-angle Fresnel rim shell: stays crystal-clear in the center while marking the 90% boundary. */
+function shellMaterial(opacity: number): THREE.ShaderMaterial {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0x55aaff) },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: FRESNEL_SHELL_VERT,
+    fragmentShader: FRESNEL_SHELL_FRAG,
     transparent: true,
-    opacity,
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
+  mat.opacity = opacity;
+  return mat;
 }
 
 /**
  * Renders an electron orbital as a 3D probability point cloud sampled from |psi_{nlm}(r, theta, phi)|^2
- * (showing radial nodes, m = +-1 rings, and s/p/d shapes) inside a faint 90% boundary shell used
- * both as a visual scale reference and for click picking.
+ * (showing radial nodes, m = +-1 rings, and s/p/d shapes) inside a Fresnel-lit 90% boundary shell
+ * used both as a visual scale reference and for click picking.
  */
 export function createOrbitalMesh(orbital: OrbitalState, effectiveCharge = 1): THREE.Object3D {
   const group = new THREE.Group();
@@ -70,10 +103,10 @@ export function createOrbitalMesh(orbital: OrbitalState, effectiveCharge = 1): T
     scaled[o + 1] = positions[o + 1] * scale;
     scaled[o + 2] = positions[o + 2] * scale;
     const w = intensities[i];
-    // Denser probability regions glow brighter cyan-blue; outer tails stay deep royal blue.
-    colors[o] = 0.14 + 0.38 * w;
-    colors[o + 1] = 0.36 + 0.48 * w;
-    colors[o + 2] = 0.85 + 0.15 * w;
+    // Denser probability regions glow brighter cyan-white; outer tails stay deep royal blue.
+    colors[o] = 0.14 + 0.44 * w;
+    colors[o + 1] = 0.36 + 0.52 * w;
+    colors[o + 2] = 0.86 + 0.14 * w;
   }
 
   const pointGeo = new THREE.BufferGeometry();
@@ -82,11 +115,11 @@ export function createOrbitalMesh(orbital: OrbitalState, effectiveCharge = 1): T
   const tex = getPointTexture();
   const pointMat = new THREE.PointsMaterial({
     ...(tex ? { map: tex } : {}),
-    size: outer * 0.06,
+    size: outer * 0.058,
     sizeAttenuation: true,
     vertexColors: true,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.62,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
@@ -95,8 +128,8 @@ export function createOrbitalMesh(orbital: OrbitalState, effectiveCharge = 1): T
   points.raycast = () => {};
   group.add(points);
 
-  // Subtle 90% boundary shell (visual reference and raycast picking surface).
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(outer, 32, 24), shellMaterial(0.045)));
+  // Gossamer Fresnel 90% boundary shell (visual reference and raycast picking surface).
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(outer, 40, 28), shellMaterial(0.22)));
 
   group.traverse(obj => {
     if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
@@ -112,7 +145,11 @@ export function setOrbitalOpacity(group: THREE.Object3D, factor: number): void {
   group.traverse(obj => {
     if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
       const mat = obj.material as THREE.Material;
-      mat.opacity = mat.userData.baseOpacity * factor;
+      const next = (mat.userData.baseOpacity as number) * factor;
+      mat.opacity = next;
+      if (mat instanceof THREE.ShaderMaterial && mat.uniforms.uOpacity) {
+        mat.uniforms.uOpacity.value = next;
+      }
     }
   });
 }

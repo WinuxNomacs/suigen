@@ -842,7 +842,7 @@ function buildFermionBand(): BuiltScaleBand {
   boundRings.add(r1, r2, r3);
   group.add(boundRings);
 
-  attachLabel(centerNode, labels, 'point-like excitation (< 10^-18 m bound)', 0, 40, 0, 'scale-label-accent');
+  attachLabel(centerNode, labels, 'point-like excitation (< 10\u207b\u00b9\u2078 m bound)', 0, 40, 0, 'scale-label-accent');
   attachLabel(group, labels, 'quantum field / spacetime foam', -62, fieldY - 10, 62);
 
   // Orbiting 1st-generation matter fermions & force carriers, each radiating its own wave ripple into the field.

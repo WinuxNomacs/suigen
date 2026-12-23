@@ -32,6 +32,8 @@ describe('PhotonTrail', () => {
     expect(secondAttr.getY(0)).toBeCloseTo(50000, 5);
     expect(secondAttr.getY(secondAttr.count - 1)).toBeCloseTo(0, 5);
 
+    // Renders both orthogonal E and B wave lines plus the E-field envelope ribbon, and disposes all 3 cleanly.
+    expect(scene.children).toHaveLength(3);
     trail.dispose(scene);
     expect(scene.children).toHaveLength(0);
   });

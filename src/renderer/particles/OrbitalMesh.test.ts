@@ -21,10 +21,10 @@ describe('OrbitalMesh', () => {
     expect(points!.geometry.getAttribute('color').count).toBe(points!.geometry.getAttribute('position').count);
 
     const pBase = (points!.material as THREE.PointsMaterial).opacity;
-    const sBase = (shell!.material as THREE.MeshBasicMaterial).opacity;
+    const sBase = (shell!.material as THREE.Material).opacity;
     setOrbitalOpacity(group, 0.5);
     expect((points!.material as THREE.PointsMaterial).opacity).toBeCloseTo(pBase * 0.5, 6);
-    expect((shell!.material as THREE.MeshBasicMaterial).opacity).toBeCloseTo(sBase * 0.5, 6);
+    expect((shell!.material as THREE.Material).opacity).toBeCloseTo(sBase * 0.5, 6);
 
     disposeOrbitalMesh(group);
   });
