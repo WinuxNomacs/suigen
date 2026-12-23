@@ -99,4 +99,64 @@ describe('ScaleBands and ScaleExplorer', () => {
     const hB = fermionFieldHeight(5, -5, [b], 1.4);
     expect(fermionFieldHeight(5, -5, [a, b], 1.4)).toBeCloseTo(hA + hB, 8);
   });
+
+  it('crossfades Fresnel ShaderMaterials, animates volumetric gluon flux tubes, and updates fermion water normals', () => {
+    const bands = buildAllScaleBands();
+
+    // 1. Fresnel ShaderMaterial uOpacity uniform must scale with setBandOpacity
+    const hand = bands.get('hand')!;
+    const fresnelMats: THREE.ShaderMaterial[] = [];
+    hand.group.traverse(obj => {
+      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial && obj.material.uniforms.uOpacity) {
+        fresnelMats.push(obj.material);
+      }
+    });
+    expect(fresnelMats.length).toBeGreaterThan(0);
+    const fullOpacity = fresnelMats[0].uniforms.uOpacity.value as number;
+    setBandOpacity(hand.group, 0.25);
+    expect(fresnelMats[0].uniforms.uOpacity.value as number).toBeCloseTo(fullOpacity * 0.25, 6);
+
+    // 2. Molecule band includes volumetric TubeGeometry DNA strands
+    const molecule = bands.get('molecule')!;
+    let tubeMeshes = 0;
+    molecule.group.traverse(obj => {
+      if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.TubeGeometry) tubeMeshes++;
+    });
+    expect(tubeMeshes).toBe(2);
+
+    // 3. Nucleon band updates volumetric gluon flux tube vertices in place as quarks orbit
+    const nucleon = bands.get('nucleon')!;
+    const fluxMeshes: THREE.Mesh[] = [];
+    nucleon.group.traverse(obj => {
+      if (obj instanceof THREE.Mesh && obj.geometry.index && !(obj.geometry instanceof THREE.SphereGeometry)) {
+        fluxMeshes.push(obj);
+      }
+    });
+    expect(fluxMeshes.length).toBe(3);
+    const pos0 = fluxMeshes[0].geometry.getAttribute('position');
+    const beforeX = pos0.getX(15);
+    nucleon.animate!(2.5);
+    const afterX = pos0.getX(15);
+    expect(Number.isFinite(afterX)).toBe(true);
+    expect(Math.abs(afterX - beforeX)).toBeGreaterThan(0.5);
+
+    // 4. Fermion band computes lit water-like vertex normals tilted by the ripples
+    const fermion = bands.get('fermion')!;
+    let waterMesh: THREE.Mesh | null = null;
+    fermion.group.traverse(obj => {
+      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial && obj.material.vertexColors) {
+        waterMesh = obj;
+      }
+    });
+    expect(waterMesh).not.toBeNull();
+    fermion.animate!(1.0);
+    const normAttr = waterMesh!.geometry.getAttribute('normal');
+    let tilted = 0;
+    for (let i = 0; i < normAttr.count; i++) {
+      if (Math.abs(normAttr.getX(i)) > 0.05 || Math.abs(normAttr.getZ(i)) > 0.05) tilted++;
+    }
+    expect(tilted).toBeGreaterThan(20);
+
+    bands.forEach(b => b.dispose());
+  });
 });
